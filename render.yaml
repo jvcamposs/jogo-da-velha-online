@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jogo-da-velha-online
+    name: arcade-online
     runtime: node
     plan: free
     buildCommand: npm install
