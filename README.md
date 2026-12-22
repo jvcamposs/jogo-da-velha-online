@@ -1,10 +1,12 @@
-# Arcade Online - 4 jogos
+# Arcade Online - versão corrigida
 
-Substitua os arquivos na raiz do mesmo repositório GitHub. O Render usa `npm install` e `npm start`.
+Atualize os arquivos na raiz do mesmo repositório GitHub. Render: build `npm install`, start `npm start`.
 
-- Jogo da Velha: 2 jogadores.
-- Batalha Naval: 2 jogadores, mapa 10x10 e 7 navios.
-- Truco em duplas: 4 jogadores, versão simplificada com 3 vazas, sem manilhas, vira ou pedidos de aumento. Duplas: posições 1+3 e 2+4.
-- Pôquer: 2 a 10 jogadores, Texas Hold'em demonstrativo com passar/desistir e avaliação de mãos, sem fichas, blinds ou apostas.
+- Jogo da Velha: 2 jogadores reais.
+- Batalha Naval: 2 jogadores reais, mapa 10x10, 7 navios.
+- Truco: 1x1 ou 2x2, inclusive com jogadores virtuais. Regras simplificadas, sem manilha, vira ou aumento.
+- Pôquer: 2 a 10 lugares, inclusive com jogadores virtuais. Texas Hold'em demonstrativo com passar/desistir, sem apostas, blinds ou fichas.
 
-As salas são temporárias, armazenadas na memória do processo. Ao reiniciar o Render, elas desaparecem. Não há reconexão automática após atualizar a página. Não use dinheiro real.
+Para jogar sozinho: escolha Truco ou Pôquer, crie sala, clique em 'Adicionar jogadores virtuais' e em 'Distribuir cartas'. Os participantes marcados com robô são simulados e executam jogadas simples.
+
+Salas armazenadas em memória: reinícios do Render apagam partidas; recarregar a página perde a sessão. Não use dinheiro real.
