@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: arcade-online
+    name: maison-card-room
     runtime: node
     plan: free
     buildCommand: npm install

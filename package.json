@@ -1,1 +1,1 @@
-{"name":"arcade-online","version":"3.0.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=20"}}
+{"name":"maison-private-card-room","version":"1.0.0","private":true,"engines":{"node":">=20"},"scripts":{"start":"node server.js"}}
