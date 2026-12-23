@@ -1,1 +1,1 @@
-{"name":"maison-private-card-room","version":"1.0.0","private":true,"engines":{"node":">=20"},"scripts":{"start":"node server.js"}}
+{"name":"maison-private-game-club","version":"2.0.0","private":true,"scripts":{"start":"node server.js","test":"node test.js"},"engines":{"node":">=20"}}

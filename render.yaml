@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: maison-card-room
+    name: jogo-da-velha-online
     runtime: node
     plan: free
     buildCommand: npm install
