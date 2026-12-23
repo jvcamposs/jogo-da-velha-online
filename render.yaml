@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jogo-da-velha-online
+    name: maison-expansao
     runtime: node
     plan: free
     buildCommand: npm install

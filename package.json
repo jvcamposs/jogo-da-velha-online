@@ -1,1 +1,1 @@
-{"name":"maison-game-club","version":"2.1.0","private":true,"engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node test.js"}}
+{"name":"maison-expansao","version":"0.1.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=20"}}

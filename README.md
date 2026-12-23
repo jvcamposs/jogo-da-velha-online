@@ -1,18 +1,18 @@
-# MAISON | Projeto completo v2.1
+# MAISON | Expansão experimental
 
-Inclui oito jogos, menu lateral, salas privadas e Batalha Naval 10x10 com navios contínuos e marcação de tiros recebidos.
+Projeto executável independente para prototipação de 8 novas modalidades. **Não substitua o MAISON de 8 jogos atual**: este pacote não contém o código dos jogos existentes. Publique como outro serviço Render até a integração ser realizada.
 
-## Instalação no GitHub / Render
+## Rodar
+`npm start` e abrir `http://localhost:3000`. No Render, build `npm install`, start `npm start`.
 
-1. Faça backup do repositório atual.
-2. Substitua os arquivos da raiz pelos oito arquivos deste pacote. Remova arquivos legados que possam conflitar, como extra-games.js, se não forem mais usados.
-3. Render: Build Command `npm install`, Start Command `npm start`.
-4. Faça o deploy. O aplicativo Teams já aponta para o endereço Render e não precisa de novo pacote.
+## Funcionalidades e limitações
+- Tycoon: 40 casas, compra, aluguel, construção, saldo inicial 1500; sem negociação entre jogadores, leilão, hipoteca ou prisão funcional.
+- Buraco: distribuição, compra e descarte; ainda sem canastras, morto e pontuação final.
+- Ludo: dado e avanço de quatro peças; ainda sem captura e regras de saída.
+- Detetive: segredo e acusações; pistas e dedução ainda são protótipo.
+- Stop: categorias, letra, respostas e pontos básicos; não há revisão de palavras ou duplicidade.
+- Bingo: sorteio, cartelas, marcação e linha; cartelas e regras de coluna ainda simplificadas.
+- Desenhe e Adivinhe: canvas compartilhado via polling, palavra secreta, palpites e pontos.
+- Sinuca: controle de bolas e turnos; **não há física, tacada, mesa real ou regras de 8-ball**.
 
-## Testes
-
-`npm test` verifica a inicialização de oito jogos, as frotas, as salas, a privacidade das posições inimigas e o recebimento dos tiros do adversário.
-
-## Limitações
-
-Esta versão foi reconstruída de forma independente, pois o código exato da versão publicada não estava disponível para edição. Não é garantia de preservação de todos os recursos do site anterior. Truco, Pôquer, UNO, Dominó, Xadrez e Damas são implementações simplificadas; Pôquer ainda usa vencedor aleatório no fim, sem avaliação real das mãos. Não há bots, persistência das salas após reinício, nem autenticação. Teste no navegador antes de substituir o site em produção.
+Salas são temporárias na memória. Não há login nem reconexão autenticada; códigos não são mecanismo de segurança. Protótipo para testes, não produção. Sem apostas reais. Sem assets oficiais de Monopoly ou outras marcas.
