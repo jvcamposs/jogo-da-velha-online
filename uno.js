@@ -17,8 +17,7 @@ module.exports={title:'UNO',min:2,max:8,
  setNames(s,names){s.names=names;},
  turn:s=>s.phase==='play'?s.turn:null,over:s=>s.phase==='over',
  view(s,p){const hand=s.hands[p];const mine=s.turn===p&&s.phase==='play';const ok=mine?(s.drawn!==null?hand.filter(c=>c.id===s.drawn&&playable(s,c,hand)).map(c=>c.id):hand.filter(c=>playable(s,c,hand)).map(c=>c.id)):[];
-  return {n:s.n,you:p,hand,counts:s.hands.map(h=>h.length),top:top(s),color:s.color,turn:s.turn,dir:s.dir,drawn:mine?s.drawn:null,playable:ok,called:s.called,catchable:s.catchable,scores:s.scores,round:s.round,phase:s.phase,roundWinner:s.roundWinner,lastPoints:s.lastPoints||0,winner:s.winner,deck:s.deck.length,log:s.log.slice(-8),target:s.target,
-   revealed:s.phase!=='play'?s.hands:null};},
+  return {n:s.n,you:p,hand,counts:s.hands.map(h=>h.length),top:top(s),color:s.color,turn:s.turn,dir:s.dir,drawn:mine?s.drawn:null,playable:ok,called:s.called,catchable:s.catchable,scores:s.scores,round:s.round,phase:s.phase,roundWinner:s.roundWinner,lastPoints:s.lastPoints||0,winner:s.winner,deck:s.deck.length,log:s.log.slice(-8),target:s.target,revealed:s.phase!=='play'?s.hands:null};},
  actions:{
   play(s,p,[id,color]){if(s.phase!=='play')throw Error('Rodada encerrada');if(p!==s.turn)throw Error('Não é sua vez');const hand=s.hands[p],i=hand.findIndex(c=>c.id===Number(id));if(i<0)throw Error('Carta inexistente');const c=hand[i];if(s.drawn!==null&&c.id!==s.drawn)throw Error('Depois de comprar, só dá para jogar a carta comprada (ou passar)');if(!playable(s,c,hand))throw Error(c.v==='+4'?'O +4 só pode ser jogado sem carta da cor atual':'A carta não combina com a cor ou o valor');
    let col=c.c;if(c.c==='wild'){if(!COLORS.includes(color))throw Error('Escolha uma cor');col=color;}hand.splice(i,1);s.discard.push(c);s.color=col;s.drawn=null;s.catchable=null;log(s,`${nm(s,p)} jogou ${c.c==='wild'?'':c.c+' '}${c.v}${c.c==='wild'?' ('+col+')':''}.`);

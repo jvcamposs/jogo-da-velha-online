@@ -29,7 +29,7 @@ function insufficient(b){const ps=b.filter(x=>x&&x.toLowerCase()!=='k');if(!ps.l
 const sq=i=>'abcdefgh'[i&7]+(8-(i>>3));
 const VAL={p:100,n:320,b:330,r:500,q:900,k:0};
 function evalB(b){let v=0;for(let i=0;i<64;i++){const ch=b[i];if(!ch)continue;const t=ch.toLowerCase(),sd=side(ch),r=i>>3,c=i&7;let x=VAL[t];const cen=3.5-Math.max(Math.abs(c-3.5),Math.abs(r-3.5));if(t==='n'||t==='b')x+=cen*8;if(t==='p'){x+=cen*3+((sd===0?6-r:r-1))*5;}v+=sd===0?x:-x;}return v;}
-function over(s,legalMoves){const st=s;const lm=legalMoves||legal(st);if(!lm.length)return inCheck(st)?{winner:1-st.turn,reason:'Xeque-mate'}:{winner:'draw',reason:'Afogamento (empate)'};if(insufficient(st.board))return {winner:'draw',reason:'Material insuficiente'};if(st.half>=100)return {winner:'draw',reason:'Regra dos 50 lances'};if((st.hist[key(st)]||0)>=3)return {winner:'draw',reason:'Tripla repetição'};return null;}
+function over(s){const lm=legal(s);if(!lm.length)return inCheck(s)?{winner:1-s.turn,reason:'Xeque-mate'}:{winner:'draw',reason:'Afogamento (empate)'};if(insufficient(s.board))return {winner:'draw',reason:'Material insuficiente'};if(s.half>=100)return {winner:'draw',reason:'Regra dos 50 lances'};if((s.hist[key(s)]||0)>=3)return {winner:'draw',reason:'Tripla repetição'};return null;}
 function fresh(s){s.board=parse(START);s.turn=0;s.castle={K:true,Q:true,k:true,q:true};s.ep=-1;s.half=0;s.full=1;s.hist={};s.hist[key(s)]=1;s.phase='play';s.result=null;s.last=null;s.captured=[[],[]];s.drawOffer=null;s.moves=[];}
 module.exports={title:'Xadrez',min:2,max:2,legal,apply,inCheck,gen,attacked,
  create(){const s={seat:[0,1],scores:[0,0,0],games:1};fresh(s);return s;},

@@ -1,12 +1,10 @@
 {
-  "name": "maison-private-game-club",
-  "version": "4.0.0",
+  "name": "maison-game-club",
+  "version": "2.0.0",
   "private": true,
-  "description": "MAISON | 16 jogos multiplayer com salas privadas e jogadores virtuais",
+  "description": "MAISON: 16 jogos multiplayer em salas privadas + caça-níquel Noite das Bruxas (fichas virtuais)",
   "main": "server.js",
-  "engines": { "node": ">=20" },
-  "scripts": {
-    "start": "node server.js",
-    "test": "node test-regras.js && node test-classicos.js && node test-xadrez-perft.js && node test-sim.js && node test-http.js"
-  }
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
 }
