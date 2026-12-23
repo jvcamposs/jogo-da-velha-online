@@ -1,0 +1,20 @@
+'use strict';
+const crypto=require('crypto');const rnd=n=>crypto.randomInt(n);
+const SHIPS=[['Porta-aviões',5],['Encouraçado',4],['Cruzador',3],['Fragata',3],['Submarino',2],['Patrulha',2],['Lancha',2]];
+const int=v=>{const n=Number(v);if(!Number.isInteger(n))throw Error('Parâmetro inválido');return n;};
+function fleet(){for(let tries=0;tries<500;tries++){const taken=new Set(),ships=[];let ok=true;for(const [name,size] of SHIPS){let placed=false;for(let t=0;t<300&&!placed;t++){const h=rnd(2)===0,r=rnd(h?10:11-size),c=rnd(h?11-size:10),cells=Array.from({length:size},(_,k)=>(r+(h?0:k))*10+c+(h?k:0));const near=new Set();let clash=false;for(const x of cells){const rr=Math.floor(x/10),cc=x%10;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const R=rr+a,C=cc+b;if(R>=0&&R<10&&C>=0&&C<10&&taken.has(R*10+C))clash=true;}}if(clash)continue;cells.forEach(x=>taken.add(x));ships.push({name,size,cells,horizontal:h});placed=true;}if(!placed){ok=false;break;}}if(ok)return ships;}throw Error('Não foi possível posicionar a frota');}
+const sunkIdx=(s,att,i)=>s.fleets[1-att][i].cells.every(c=>s.shots[att].some(x=>x.cell===c));
+module.exports={title:'Batalha Naval',min:2,max:2,SHIPS,
+ create(){return {fleets:[fleet(),fleet()],shots:[[],[]],turn:0,starter:0,winner:null,phase:'play',scores:[0,0],round:1,last:null};},
+ turn:s=>s.phase==='play'?s.turn:null,over:()=>false,
+ view(s,p){const o=1-p;const sunk=s.fleets[o].map((sh,i)=>sunkIdx(s,p,i)?sh:null).filter(Boolean);return {you:p,turn:s.turn,phase:s.phase,winner:s.winner,scores:s.scores,round:s.round,last:s.last,
+   mine:s.fleets[p],incoming:s.shots[o],outgoing:s.shots[p],sunk,remaining:s.fleets[o].length-sunk.length,myRemaining:s.fleets[p].filter((sh,i)=>!sunkIdx(s,o,i)).length,canShuffle:s.phase==='play'&&!s.shots[0].length&&!s.shots[1].length,
+   revealed:s.phase==='end'?s.fleets[o]:null,fleetNames:SHIPS.map(x=>x[0])};},
+ actions:{
+  shoot(s,p,[cell]){cell=int(cell);if(s.phase!=='play')throw Error('Rodada encerrada');if(p!==s.turn)throw Error('Não é sua vez');if(cell<0||cell>99||s.shots[p].some(x=>x.cell===cell))throw Error('Disparo inválido');const o=1-p;const idx=s.fleets[o].findIndex(sh=>sh.cells.includes(cell));const e={cell,hit:idx>=0,sunk:-1};s.shots[p].push(e);if(idx>=0&&sunkIdx(s,p,idx))e.sunk=idx;s.last={by:p,cell,hit:e.hit,sunk:e.sunk>=0?s.fleets[o][idx].name:null};if(s.fleets[o].every((_,i)=>sunkIdx(s,p,i))){s.winner=p;s.scores[p]++;s.phase='end';}else s.turn=o;},
+  shuffle(s,p){if(s.shots[0].length||s.shots[1].length||s.phase!=='play')throw Error('A batalha já começou');s.fleets[p]=fleet();},
+  next(s){if(s.phase!=='end')throw Error('A rodada ainda não terminou');s.fleets=[fleet(),fleet()];s.shots=[[],[]];s.winner=null;s.last=null;s.round++;s.starter=1-s.starter;s.turn=s.starter;s.phase='play';}},
+ bot(s,p){if(s.phase!=='play'||s.turn!==p)return null;const mine=s.shots[p],done=new Set(mine.map(x=>x.cell));const sunkCells=new Set();mine.forEach(x=>{if(x.sunk>=0)s.fleets[1-p][x.sunk].cells.forEach(c=>sunkCells.add(c));});const open=mine.filter(x=>x.hit&&!sunkCells.has(x.cell));const cand=new Set();const nb=c=>{const r=Math.floor(c/10),k=c%10,a=[];if(r>0)a.push(c-10);if(r<9)a.push(c+10);if(k>0)a.push(c-1);if(k<9)a.push(c+1);return a;};
+  if(open.length){for(const h of open){for(const d of nb(h.cell))if(!done.has(d))cand.add(d);}if(open.length>1){const line=[];for(const h of open)for(const g of open)if(h!==g&&(Math.abs(h.cell-g.cell)===1||Math.abs(h.cell-g.cell)===10)){const step=g.cell-h.cell;for(const t of [h.cell-step,g.cell+step])if(t>=0&&t<100&&!done.has(t)&&(Math.abs(step)===10||Math.floor(t/10)===Math.floor(h.cell/10)))line.push(t);}if(line.length)return [['shoot',[line[rnd(line.length)]]]];}}
+  if(cand.size){const a=[...cand];return [['shoot',[a[rnd(a.length)]]]];}
+  const free=[];for(let i=0;i<100;i++)if(!done.has(i)&&!nb(i).some(n=>sunkCells.has(n))&&(Math.floor(i/10)+i%10)%2===0)free.push(i);const any=free.length?free:Array.from({length:100},(_,i)=>i).filter(i=>!done.has(i));return [['shoot',[any[rnd(any.length)]]]];}};

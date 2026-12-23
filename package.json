@@ -1,1 +1,12 @@
-{"name":"maison-expansao","version":"0.1.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=20"}}
+{
+  "name": "maison-private-game-club",
+  "version": "4.0.0",
+  "private": true,
+  "description": "MAISON | 16 jogos multiplayer com salas privadas e jogadores virtuais",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-regras.js && node test-classicos.js && node test-xadrez-perft.js && node test-sim.js && node test-http.js"
+  }
+}
