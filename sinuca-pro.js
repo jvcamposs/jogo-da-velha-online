@@ -1,11 +1,10 @@
 'use strict';
-// Sinuca MAISON: 2 jogadores = Par ou Ímpar · 3 a 10 jogadores = Bola da Vez
+// Sinuca MAISON: 2 jogadores = Par ou Ímpar (vermelhas × amarelas) · 3 a 10 jogadores = Bola da Vez
 const crypto=require('crypto');
 const W=2.54,H=1.27,R=.028575,POCKET=.062,ROLL=.42,AIR=.32,MAXV=5.2;
 const pockets=[[0,0],[W/2,-.01],[W,0],[0,H],[W/2,H+.01],[W,H]];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
 const type=id=>id===15?'final':id>=1&&id<=14?(id%2?'odd':'even'):null;
-const GROUP={odd:'Ímpares',even:'Pares',final:'Bola 15'};
 function create(n=2){n=Math.max(2,Math.min(10,Math.floor(Number(n))||2));const mode=n===2?'parimpar':'bolavez';
  const balls=Array.from({length:16},(_,id)=>({id,x:0,y:0,vx:0,vy:0,pocketed:false}));balls[0].x=W*.25;balls[0].y=H/2;
  const rest=shuffle([2,3,4,5,6,7,8,9,10,11,12,13,14,15].filter(x=>!(mode==='parimpar'&&x===15)));const order=[1,...rest];if(mode==='parimpar')order.splice(4,0,15);
@@ -42,10 +41,9 @@ function settleBolaVez(s,e){const p=s.turn,on=e.on;const obj=e.pocketed.filter(i
  if(e.scratch)reason='Branca encaçapada';else if(e.firstHit===null)reason='A branca não tocou nenhuma bola';
  else if(e.firstHit!==on)reason=`Tocou primeiro a ${e.firstHit}; a bola da vez era a ${on}`;
  else if(!e.railAfterContact&&!obj.length)reason='Nenhuma bola foi à tabela após o contato';
- const foul=reason!==null;s.shots++;let pts;
- if(foul){pts=-Math.max(4,on||4);}else pts=obj.reduce((a,b)=>a+b,0);s.scores[p]+=pts;
+ const foul=reason!==null;s.shots++;const pts=foul?-Math.max(4,on||4):obj.reduce((a,b)=>a+b,0);s.scores[p]+=pts;
  const keeps=!foul&&obj.length>0;s.ballInHand=foul;
  if(ballOn(s)===null){const best=Math.max(...s.scores);s.winner=s.scores.indexOf(best);s.ballInHand=false;s.last={by:p,foul,reason,pocketed:obj,pts,winner:s.winner,on};return s.last;}
  if(!keeps)s.turn=(p+1)%s.n;s.last={by:p,foul,reason,pocketed:obj,keeps,pts,on};return s.last;}
 function finishShot(s){if(!s.shot)throw Error('Sem tacada');if(moving(s))throw Error('Bolas em movimento');const e=s.shot;s.shot=null;return s.mode==='parimpar'?settleParImpar(s,e):settleBolaVez(s,e);}
-module.exports={create,step,shoot,placeCue,finishShot,moving,ballOn,remaining,type,GROUP,W,H,R,pockets};
+module.exports={create,step,shoot,placeCue,finishShot,moving,ballOn,remaining,type,W,H,R,pockets};

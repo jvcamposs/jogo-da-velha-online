@@ -1,8 +1,14 @@
 'use strict';
-// Extensão do catálogo: Sinuca para até 10 jogadores + jogos de Arcade (páginas próprias).
-// Mantém games.js intacto: apenas substitui a definição da sinuca e acrescenta itens ao lobby.
+// Extensões do MAISON sem alterar games.js:
+//  - Sinuca 2 a 10 jogadores · Forca online · avanço automático de rodada · catálogo de Arcade/Ao vivo
 const {games,META}=require('./games');
 const sp=require('./sinuca-pro');
+/* ---------- avanço automático de mão/rodada ---------- */
+const AUTO={truco:{when:s=>s.phase==='end',ms:3500},poker:{when:s=>s.phase==='show'&&s.winner===null,ms:5500},uno:{when:s=>s.phase==='end',ms:5000},domino:{when:s=>s.phase==='end',ms:5000}};
+for(const [id,cfg] of Object.entries(AUTO)){const g=games[id];if(!g||!g.actions||!g.actions.next)continue;const orig=g.tick;const origView=g.view;
+ g.tick=s=>{let ch=orig?orig(s):false;if(cfg.when(s)){if(!s._autoAt){s._autoAt=Date.now()+cfg.ms;ch=true;}else if(Date.now()>=s._autoAt){delete s._autoAt;try{g.actions.next(s,0,[]);}catch(e){}ch=true;}}else if(s._autoAt)delete s._autoAt;return ch;};
+ g.view=(s,p,o)=>{const v=origView(s,p,o);if(v&&typeof v==='object'&&s._autoAt)v.autoNext=Math.max(0,s._autoAt-Date.now());return v;};}
+/* ---------- Sinuca ---------- */
 const BIH=[[.55,.63],[.5,.4],[.6,.9],[.4,.3],[.7,.5],[.3,.8],[.45,1.0]];
 games.sinuca={title:'Sinuca',min:2,max:10,create:n=>sp.create(n),turn:s=>s.winner!==null?null:s.turn,over:s=>s.winner!==null,
  view:s=>({n:s.n,mode:s.mode,balls:s.balls.map(b=>({id:b.id,x:b.x,y:b.y,pocketed:b.pocketed})),turn:s.turn,groups:s.groups,scores:s.scores,on:sp.ballOn(s),
@@ -24,12 +30,19 @@ games.sinuca={title:'Sinuca',min:2,max:10,create:n=>sp.create(n),turn:s=>s.winne
   for(const o of opts.slice(0,2))for(let i=0;i<2;i++)out.push(['shoot',[o.ang+(Math.random()-.5)*.035,Math.min(1,.3+o.dist*.22+Math.random()*.15)]]);
   const t=tg.sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];for(let i=0;i<3;i++)out.push(['shoot',[Math.atan2(t.y-c.y,t.x-c.x)+(Math.random()-.5)*.07,.45+Math.random()*.45]]);return out;}};
 Object.assign(META.sinuca,{title:'Sinuca',min:2,max:10,def:2,bots:true,sizes:null,
- desc:'Física real, mira e força. 1×1: Par ou Ímpar (bola 15 decide). 3 a 10 jogadores: Bola da Vez com placar por pontos.'});
-const solo=(id,ic,title,desc)=>({id,cat:'Arcade',ic,title,desc,solo:true,href:'/'+id+'.html',min:1,max:1,bots:false,sizes:null});
+ desc:'Física real. Segure clique ou Espaço para puxar o taco. 1×1: vermelhas × amarelas (bola 15 decide). 3 a 10: Bola da Vez.'});
+/* ---------- Forca online ---------- */
+games.forca=require('./forcaon');
+META.forca={id:'forca',cat:'Festa',ic:'✎',title:'Forca online',desc:'2 a 8 jogadores em turnos: letra certa pontua e mantém a vez; chute a palavra para ganhar bônus. 5 rodadas.',min:2,max:8,def:4,bots:true,sizes:null};
+/* ---------- Arcade e Ao vivo (páginas próprias em /a/) ---------- */
+const page=(id,cat,ic,title,desc,tag)=>({id:'pg-'+id,cat,ic,title,desc,solo:true,href:'/a/'+id+'.html',tag,min:1,max:1,bots:false,sizes:null});
 Object.assign(META,{
- pinball:solo('pinball','☾','Pinball Meia-Noite','Flippers, bumpers, estilingues, rollovers com multiplicador até 5×, ball save e recorde.'),
- pingpong:solo('pingpong','🏓','Ping Pong','Contra a CPU (3 níveis) ou 2 jogadores no mesmo aparelho. Efeito na bola, partida até 11.'),
- cobrinha:solo('cobrinha','🐍','Cobrinha','Maçã dourada, gemas bônus, obstáculos por fase e velocidade crescente.'),
- tetris:solo('tetris','▦','Tetris','Peça fantasma, reserva, 3 próximas, níveis, combos e rotação com chutes de parede.'),
- forca:solo('forca','✎','Forca','Mais de 200 palavras em 8 categorias, sequência de vitórias e modo dupla com palavra secreta.')});
+ 'pg-slither':page('slither','Ao vivo','◉','Serpentes.io','Arena online no estilo slither: coma orbes, acelere e faça os outros baterem em você. Até 16 jogadores + CPUs.','online · até 16'),
+ 'pg-tetris':page('tetris','Ao vivo','▦','Tetris Batalha','Solo ou batalha online até 6: linhas limpas viram lixo na tela dos adversários. Último de pé vence.','solo · online até 6'),
+ 'pg-pinball':page('pinball','Ao vivo','☾','Pinball Meia-Noite','Solo ou duelo ao vivo: duas mesas na tela, 3 minutos, vence quem fizer mais pontos.','solo · duelo online'),
+ 'pg-pingpong':page('pingpong','Ao vivo','🏓','Ping Pong','Online 1×1 em tempo real, contra a CPU (3 níveis) ou 2 jogadores no mesmo aparelho.','online · CPU · local'),
+ 'pg-pacman':page('pacman','Arcade','ᗧ','Come-Come','Labirinto clássico: pastilhas, 4 fantasmas com personalidades, energizadores, frutas e fases.','1 jogador'),
+ 'pg-cobrinha':page('cobrinha','Arcade','🐍','Cobrinha','Maçã dourada, gemas bônus, obstáculos por fase e velocidade crescente.','1 jogador'),
+ 'pg-forca':page('forca','Arcade','✎','Forca (solo/dupla)','Mais de 180 palavras em 8 categorias e modo dupla no mesmo aparelho. Para jogar online, use a Forca online.','solo · dupla local')});
+if(META.bruxas)META.bruxas.tag='individual';
 module.exports={games,META};

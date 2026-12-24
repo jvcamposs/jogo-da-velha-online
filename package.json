@@ -1,8 +1,8 @@
 {
   "name": "maison-game-club",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "MAISON: 16 jogos multiplayer em salas privadas (Sinuca até 10 jogadores) + 5 arcades (Pinball, Ping Pong, Cobrinha, Tetris, Forca) + caça-níquel Noite das Bruxas",
+  "description": "MAISON: mesas multiplayer, arenas ao vivo (Serpentes.io, Tetris Batalha, Ping Pong, Pinball duelo), arcade (Come-Come, Cobrinha, Forca) e Noite das Bruxas",
   "main": "server.js",
   "scripts": { "start": "node server.js", "test": "node test.js" },
   "engines": { "node": ">=18" },

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07140f">
+<title>Forca | MAISON</title><link rel="stylesheet" href="/a/kit.css"><link rel="stylesheet" href="/a/kit-music.css"><style>.fz-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fz-lives{font-size:22px;letter-spacing:4px}
+.fz-main{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:center}.fz-right{display:flex;flex-direction:column;gap:14px;align-items:center}
+.fz-word{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:64px}.fz-word span{width:clamp(24px,5vw,42px);height:clamp(38px,7vw,56px);border-bottom:3px solid #d4b06a;display:grid;place-items:center;font:700 clamp(20px,4vw,34px) Georgia,serif;color:#f4ecdc}.fz-word span.sp{border:0;width:14px}.fz-word span.show{animation:pop .35s}.fz-word span.miss{color:#ff8f7f}
+@keyframes pop{0%{transform:scale(.3) translateY(10px)}70%{transform:scale(1.2)}100%{transform:none}}
+.fz-msg{min-height:28px;font:400 21px Georgia,serif;color:#f0d79c;text-align:center}
+.fz-kb{display:grid;grid-template-columns:repeat(13,1fr);gap:5px;margin-top:14px}.fz-kb button{height:46px;border-radius:10px;border:1px solid #58806f;background:#0e2a20;color:#f4ecdc;font:700 18px Georgia,serif;touch-action:manipulation;padding:0}.fz-kb button.ok{background:#1f5a3a;border-color:#4fae78}.fz-kb button.no{background:#4a1f1b;border-color:#c4473b}
+.fzbox{background:linear-gradient(160deg,#16342a,#0e231b);border:1px solid #2f5546;border-radius:18px;padding:16px}
+dialog{background:linear-gradient(160deg,#16342a,#0e231b);color:#f4ecdc;border:1px solid #d4b06a;border-radius:16px;padding:18px;width:min(92vw,360px)}dialog::backdrop{background:#000a}dialog input{width:100%;margin:4px 0 8px}
+@media (max-width:860px){.fz-main{grid-template-columns:1fr}.fz-kb{grid-template-columns:repeat(7,1fr)}.fz-kb button{height:44px}#cv{max-width:170px}}</style></head><body class="">
+<header class="top"><a class="brand" href="/">MAISON<small>PRIVATE GAME CLUB</small></a><div class="row"><span class="eyebrow hide-m">Solo · dupla no mesmo aparelho</span><a class="btn ghost sm" href="/">← Clube</a></div></header>
+<main><h1>Forca</h1>
+<div class="layout"><div class="fzbox"><div class="fz-top"><div><div class="eyebrow" id="cat">Categoria</div><div class="muted small" id="sub"></div></div><div class="fz-lives" id="lives"></div></div>
+<div class="fz-main"><canvas id="cv" width="260" height="290" aria-label="Forca"></canvas><div class="fz-right"><div class="fz-word" id="word" aria-live="polite"></div><div class="fz-msg" id="msg"></div><div class="row" style="justify-content:center"><button type="button" class="btn sm ghost" id="hint">Revelar letra (−1 vida)</button><button type="button" class="btn sm" id="nextB">Nova palavra</button></div></div></div>
+<div class="fz-kb" id="kb"></div></div>
+<aside class="side"><div class="card"><div class="eyebrow" style="margin-bottom:8px">Modo</div><div class="tabs"><button type="button" class="on" data-m="solo">Solo</button><button type="button" data-m="duo">Dupla</button><a class="btn sm" href="/" title="No lobby, crie uma mesa de Forca online">Jogar online ↗</a></div><div class="tabs" id="catSel"></div></div>
+<div class="card"><div class="stat"><span class="muted">Pontos</span><b id="sc">0</b></div><div class="stat"><span class="muted">Sequência</span><b id="sq">0</b></div><div class="stat"><span class="muted">Melhor sequência</span><b id="bs">0</b></div></div>
+<div class="card keys">Digite no teclado ou toque nas teclas. Acentos não importam. 6 erros e o boneco é enforcado. <b>Dupla:</b> um jogador digita a palavra secreta e o outro adivinha. <b>Online:</b> no lobby, “Forca online” (2 a 8 jogadores).</div></aside></div>
+<dialog id="dlg"><form method="dialog" id="dForm"><h3 style="margin:0 0 6px;font:400 24px Georgia,serif;color:#f0d79c">Palavra secreta</h3><p class="muted small">Quem vai adivinhar não deve olhar!</p><label class="fl">Palavra<input id="dWord" type="password" maxlength="24" autocomplete="off"></label><label class="fl">Dica / categoria<input id="dCat" maxlength="24" autocomplete="off" placeholder="Ex.: Filme"></label><div class="row" style="justify-content:end"><button type="button" class="btn ghost sm" id="dCancel">Cancelar</button><button class="btn sm">Começar</button></div></form></dialog>
+</main>
+<script src="/a/kit.js"></script>
+<script>
+(()=>{'use strict';const K=window.MaisonKit,$=id=>document.getElementById(id);
+const cv=$('cv'),g=cv.getContext('2d');const BANK={'Animais':['ELEFANTE','GIRAFA','JACARÉ','TAMANDUÁ','CAPIVARA','ONÇA-PINTADA','PAPAGAIO','TUCANO','HIPOPÓTAMO','CAMALEÃO','ORNITORRINCO','PINGUIM','TARTARUGA','BORBOLETA','ESCORPIÃO','GOLFINHO','CANGURU','RINOCERONTE','SUCURI','BEIJA-FLOR','TATU','MICO-LEÃO-DOURADO','CORUJA','ARARA-AZUL'],
+ 'Frutas':['ABACAXI','JABUTICABA','MARACUJÁ','PITANGA','CAJU','GOIABA','MELANCIA','TANGERINA','FRAMBOESA','ACEROLA','CUPUAÇU','AÇAÍ','CARAMBOLA','MANGA','PÊSSEGO','JACA','GRAVIOLA','AMORA','ROMÃ','CEREJA','PITAIA','MIRTILO'],
+ 'Países':['BRASIL','ARGENTINA','PORTUGAL','JAPÃO','AUSTRÁLIA','CANADÁ','MARROCOS','NORUEGA','MOÇAMBIQUE','COLÔMBIA','ISLÂNDIA','EGITO','ÍNDIA','MÉXICO','TAILÂNDIA','CHILE','GRÉCIA','TURQUIA','VIETNÃ','URUGUAI','ANGOLA','NOVA ZELÂNDIA'],
+ 'Profissões':['ENGENHEIRO','ENFERMEIRA','ARQUITETO','ASTRONAUTA','BOMBEIRO','CARPINTEIRO','JORNALISTA','VETERINÁRIO','ELETRICISTA','PROGRAMADOR','FOTÓGRAFO','CONFEITEIRO','PROFESSOR','ADVOGADO','CIENTISTA','NUTRICIONISTA','ANALISTA','COMPRADOR','AGRÔNOMO'],
+ 'Objetos':['GUARDA-CHUVA','LIQUIDIFICADOR','TELESCÓPIO','APONTADOR','TRAVESSEIRO','VENTILADOR','CHAVEIRO','CALCULADORA','MICROFONE','BICICLETA','LANTERNA','TESOURA','RELÓGIO','ESPELHO','CADEADO','BÚSSOLA','MOCHILA','GRAMPEADOR','EMBALAGEM'],
+ 'Esportes':['FUTEBOL','VÔLEI','BASQUETE','HANDEBOL','NATAÇÃO','CAPOEIRA','JUDÔ','SURFE','SKATE','ATLETISMO','GINÁSTICA','ESGRIMA','TÊNIS','CICLISMO','BOLICHE','TAEKWONDO','ESCALADA','AUTOMOBILISMO'],
+ 'Cidades brasileiras':['SÃO PAULO','JUNDIAÍ','CAMPINAS','FLORIANÓPOLIS','SALVADOR','RECIFE','MANAUS','BELÉM','CURITIBA','FORTALEZA','GOIÂNIA','TELÊMACO BORBA','PORTO ALEGRE','MACEIÓ','OURO PRETO','PARATY','GRAMADO','SANTOS','SOROCABA','PIRACICABA','LONDRINA','CUIABÁ'],
+ 'Comidas':['FEIJOADA','BRIGADEIRO','COXINHA','PÃO DE QUEIJO','MOQUECA','TAPIOCA','ACARAJÉ','PAMONHA','CUSCUZ','PASTEL','LASANHA','ESTROGONOFE','QUINDIM','PAÇOCA','CANJICA','BAIÃO DE DOIS','VATAPÁ','ESFIHA','PUDIM','BOLINHO DE CHUVA']};
+const norm=c=>c.normalize('NFD').replace(/[\u0300-\u036f]/g,'');const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+let mode='solo',catPick='Todas',word,cat,guessed,wrong,over,score=0,streak=0,best=K.REC.get('forca-seq'),shake=0,drawn=0,last=0;$('bs').textContent=best;
+$('catSel').innerHTML=['Todas',...Object.keys(BANK)].map(c=>`<button type="button" class="${c==='Todas'?'on':''}" data-c="${c}">${c}</button>`).join('');
+document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{catPick=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b));if(mode==='solo')newWord();}));
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));$('catSel').style.display=mode==='solo'?'':'none';K.wake();newWord();}));
+$('kb').innerHTML=LET.map(l=>`<button type="button" data-l="${l}">${l}</button>`).join('');$('kb').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)guess(b.dataset.l);});
+addEventListener('keydown',e=>{if($('dlg').open||e.target.tagName==='INPUT')return;const l=norm(e.key.toUpperCase());if(/^[A-Z]$/.test(l))guess(l);else if(e.key==='Enter'&&over)newWord();});
+$('nextB').addEventListener('click',()=>{K.wake();if(!over&&mode==='solo'&&guessed.size){streak=0;$('sq').textContent=0;}newWord();});
+$('hint').addEventListener('click',()=>{if(over||wrong>=5)return;const hid=[...new Set([...word].map(norm).filter(c=>/[A-Z]/.test(c)&&!guessed.has(c)))];if(!hid.length)return;wrong++;K.tone(300,.15,'triangle',.1);guess(hid[Math.floor(Math.random()*hid.length)],true);});
+const dlg=$('dlg');$('dCancel').addEventListener('click',()=>{dlg.close();document.querySelector('[data-m="solo"]').click();});
+$('dForm').addEventListener('submit',e=>{const w=$('dWord').value.toUpperCase().replace(/\s+/g,' ').trim();if(!/^[A-ZÀ-Ý -]{2,24}$/.test(w)||!/[A-Z]/.test(norm(w))){e.preventDefault();$('dWord').focus();return;}start(w,($('dCat').value.trim()||'Palavra secreta').slice(0,24));$('dWord').value='';$('dCat').value='';});
+function newWord(){if(mode==='duo'){dlg.showModal();$('dWord').focus();return;}const cats=catPick==='Todas'?Object.keys(BANK):[catPick];const c=cats[Math.floor(Math.random()*cats.length)];const list=BANK[c];let w;do{w=list[Math.floor(Math.random()*list.length)];}while(w===word&&list.length>1);start(w,c);}
+function start(w,c){word=w;cat=c;guessed=new Set();wrong=0;drawn=0;over=false;$('cat').textContent=c;$('sub').textContent=`${[...w].filter(ch=>/[A-Z]/.test(norm(ch))).length} letras${w.includes(' ')?' · '+w.split(' ').length+' palavras':''}`;$('msg').textContent='';document.querySelectorAll('[data-l]').forEach(b=>{b.disabled=false;b.className='';});render();}
+function guess(l,free=false){if(over||guessed.has(l))return;K.wake();guessed.add(l);const b=document.querySelector(`[data-l="${l}"]`);const hit=[...word].some(c=>norm(c)===l);b.disabled=true;b.className=hit?'ok':'no';
+ if(hit){K.tone(784,.08,'triangle',.13);K.tone(1175,.12,'triangle',.1,null,.07);}else if(!free){wrong++;shake=10;K.tone(180,.25,'sawtooth',.1,120);}
+ const done=[...word].every(c=>!/[A-Z]/.test(norm(c))||guessed.has(norm(c)));
+ if(done){over=true;const pts=(6-wrong)*10+word.replace(/[^A-ZÀ-Ý]/g,'').length;score+=pts;streak++;if(streak>best){best=streak;K.REC.set('forca-seq',best);$('bs').textContent=best;}$('msg').textContent=`Acertou! +${pts} pontos`;K.seq([523,659,784,1047],.1,'triangle',.15);}
+ else if(wrong>=6){over=true;streak=0;$('msg').innerHTML=`A palavra era <b>${word}</b>`;K.seq([392,370,349,330],.18,'sawtooth',.09);}
+ if(over)document.querySelectorAll('[data-l]').forEach(x=>x.disabled=true);$('sc').textContent=score;$('sq').textContent=streak;render(hit?l:null);}
+function render(newL){$('lives').textContent='♥'.repeat(Math.max(0,6-wrong))+'♡'.repeat(Math.min(6,wrong));
+ $('word').innerHTML=[...word].map(c=>{if(c===' ')return '<span class="sp"></span>';const n=norm(c);if(!/[A-Z]/.test(n))return `<span>${c}</span>`;const show=guessed.has(n);return `<span class="${show&&newL===n?'show':''} ${!show&&over?'miss':''}">${show||over?c:''}</span>`;}).join('');$('hint').disabled=over||wrong>=5;}
+function line(x1,y1,x2,y2,p){g.beginPath();g.moveTo(x1,y1);g.lineTo(x1+(x2-x1)*p,y1+(y2-y1)*p);g.stroke();}
+function draw(t){const dt=Math.min(.05,(t-(last||t))/1000);last=t;drawn=drawn<wrong?Math.min(wrong,drawn+dt*5):wrong;
+ g.save();g.clearRect(0,0,260,290);if(shake>0){g.translate((Math.random()-.5)*shake,0);shake*=.85;if(shake<.4)shake=0;}
+ g.fillStyle='#3b2414';g.fillRect(10,268,190,12);g.fillStyle='#6a4428';g.fillRect(40,20,12,250);g.fillRect(40,20,140,10);g.strokeStyle='#4a3020';g.lineWidth=8;g.beginPath();g.moveTo(52,64);g.lineTo(86,30);g.stroke();g.strokeStyle='#c9a26a';g.lineWidth=3;line(165,30,165,62,1);
+ const sway=over&&wrong>=6?Math.sin(t/500)*.06:0;g.translate(165,62);g.rotate(sway);g.translate(-165,-62);g.strokeStyle='#f4ecdc';g.lineWidth=5;g.lineCap='round';const P=k=>Math.max(0,Math.min(1,drawn-k));
+ if(P(0)>0){g.beginPath();g.arc(165,82,20,-Math.PI/2,-Math.PI/2+Math.PI*2*P(0));g.stroke();}if(P(1)>0)line(165,102,165,170,P(1));if(P(2)>0)line(165,118,138,150,P(2));if(P(3)>0)line(165,118,192,150,P(3));if(P(4)>0)line(165,170,142,218,P(4));if(P(5)>0)line(165,170,188,218,P(5));
+ if(over&&wrong>=6){g.lineWidth=2.5;[[158,78],[172,78]].forEach(([x,y])=>{g.beginPath();g.moveTo(x-4,y-4);g.lineTo(x+4,y+4);g.moveTo(x+4,y-4);g.lineTo(x-4,y+4);g.stroke();});}
+ g.restore();if(over&&wrong<6){g.fillStyle='#ffd86b';g.font='26px serif';g.textAlign='center';g.fillText('★',165+Math.sin(t/300)*55,40+Math.cos(t/300)*10);}requestAnimationFrame(draw);}
+newWord();requestAnimationFrame(draw);
+})();
+MaisonKit.musicBar({theme:'calm'});
+</script></body></html>
