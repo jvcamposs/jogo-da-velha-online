@@ -22,7 +22,7 @@ try{const g=games.dama,s=g.create();const v=g.view(s,0);assert(v.legal.length===
 // API HTTP
 (async()=>{console.log('Servidor:');const {server}=require('./server');const srv=server().listen(0);const port=srv.address().port,base='http://127.0.0.1:'+port;
  const post=async(r,b)=>{const x=await fetch(base+'/api/'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return [x.status,await x.json()];};
- try{const meta=await (await fetch(base+'/api/games')).json();assert.equal(meta.length,18);assert(meta.find(m=>m.id==='bruxas'&&m.solo));ok('/api/games: 17 multiplayer + Noite das Bruxas');
+ try{const meta=await (await fetch(base+'/api/games')).json();assert.equal(meta.length,19);assert(meta.find(m=>m.id==='bruxas'&&m.solo));ok('/api/games: 17 multiplayer + Bruxas + Pinball');
   for(const f of ['/','/style.css','/core.js','/g-classic.js','/g-cards.js','/g-boards.js','/g-extra.js','/bruxas.html']){const r=await fetch(base+f);assert.equal(r.status,200,f);}ok('arquivos estáticos (incluindo bruxas.html)');
   assert.equal((await fetch(base+'/server.js')).status,404);ok('código do servidor não é exposto');
   for(const m of meta.filter(m=>!m.solo)){const n=m.sizes?m.sizes.at(-1):Math.min(m.max,4);const [st,c]=await post('create',{game:m.id,players:n,bots:m.bots?n-1:0,name:'Teste'});assert.equal(st,200,m.id+': '+JSON.stringify(c));if(!m.bots){const [s2]=await post('join',{code:c.code,name:'Amigo'});assert.equal(s2,200);if(n>2)for(let i=2;i<n;i++)await post('join',{code:c.code,name:'A'+i});}const [s3,v]=await post('state',{code:c.code,token:c.token});assert.equal(s3,200);assert(v.ready,m.id+' não iniciou');}

@@ -66,4 +66,5 @@ const META={
 for(const k of Object.keys(META)){const g=games[k];Object.assign(META[k],{id:k,title:g.title,min:g.min,max:g.max,bots:typeof g.bot==='function',sizes:g.sizes||null});}
 // Jogo individual (página própria, fichas virtuais locais)
 META.bruxas={id:'bruxas',cat:'Cassino',ic:'🎃',title:'Noite das Bruxas',desc:'Caça-níquel com 25 linhas, 3 acumulados, roleta e 3 minijogos de bônus. 1.000 fichas virtuais. Individual.',solo:true,href:'/bruxas.html',min:1,max:1,bots:false,sizes:null};
+META.pinball={id:'pinball',cat:'Arcade',ic:'◉',title:'Pinball',desc:'Três mesas — Meia-Noite, Vulcão e Galáxia Neon — com bumpers, alvos, multiplicador, multibola, sons e música. Individual.',solo:true,href:'/pinball.html',min:1,max:1,bots:false,sizes:null};
 module.exports={games,META};
