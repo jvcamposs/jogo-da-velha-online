@@ -1,51 +1,46 @@
-const{in8}=require('./util');
-const D={N:[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],B:[[1,1],[1,-1],[-1,1],[-1,-1]],R:[[1,0],[-1,0],[0,1],[0,-1]]};D.Q=D.K=[...D.B,...D.R];
-const VAL={P:1,N:3,B:3,R:5,Q:9,K:0};
-function attacked(b,r,c,by){const pd=by==='w'?1:-1;
-  for(const dc of[-1,1]){const rr=r+pd,cc=c+dc;if(in8(rr,cc)&&b[rr][cc]===by+'P')return true}
-  for(const[x,y]of D.N)if(in8(r+x,c+y)&&b[r+x][c+y]===by+'N')return true;
-  for(const[x,y]of D.K)if(in8(r+x,c+y)&&b[r+x][c+y]===by+'K')return true;
-  for(const[ds,ps]of[[D.B,'BQ'],[D.R,'RQ']])for(const[x,y]of ds){let rr=r+x,cc=c+y;while(in8(rr,cc)){const p=b[rr][cc];if(p){if(p[0]===by&&ps.includes(p[1]))return true;break}rr+=x;cc+=y}}
-  return false}
-function king(b,col){for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(b[r][c]===col+'K')return[r,c]}
-function pseudo(s,col){const b=s.b,en=col==='w'?'b':'w',m=[];
-  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=b[r][c];if(!p||p[0]!==col)continue;const t=p[1];
-    const add=(tr,tc,x={})=>m.push({fr:r,fc:c,tr,tc,...x});
-    if(t==='P'){const d=col==='w'?-1:1,st=col==='w'?6:1,last=col==='w'?0:7;
-      const pr=(tr,tc,x={})=>tr===last?add(tr,tc,{...x,promo:'Q'}):add(tr,tc,x);
-      if(in8(r+d,c)&&!b[r+d][c]){pr(r+d,c);if(r===st&&!b[r+2*d][c])add(r+2*d,c,{dbl:1})}
-      for(const dc of[-1,1]){const tr=r+d,tc=c+dc;if(!in8(tr,tc))continue;if(b[tr][tc]&&b[tr][tc][0]===en)pr(tr,tc);
-        else if(s.ep&&s.ep[0]===tr&&s.ep[1]===tc)add(tr,tc,{ep:1})}}
-    else if(t==='N'||t==='K'){for(const[x,y]of D[t]){const tr=r+x,tc=c+y;if(in8(tr,tc)&&(!b[tr][tc]||b[tr][tc][0]===en))add(tr,tc)}
-      if(t==='K'){const R0=col==='w'?7:0;if(r===R0&&c===4&&!attacked(b,r,4,en)){
-        if(s.castle[col+'K']&&!b[R0][5]&&!b[R0][6]&&b[R0][7]===col+'R'&&!attacked(b,R0,5,en)&&!attacked(b,R0,6,en))add(R0,6,{castle:'K'});
-        if(s.castle[col+'Q']&&!b[R0][1]&&!b[R0][2]&&!b[R0][3]&&b[R0][0]===col+'R'&&!attacked(b,R0,3,en)&&!attacked(b,R0,2,en))add(R0,2,{castle:'Q'})}}}
-    else for(const[x,y]of D[t]){let tr=r+x,tc=c+y;while(in8(tr,tc)){if(b[tr][tc]){if(b[tr][tc][0]===en)add(tr,tc);break}add(tr,tc);tr+=x;tc+=y}}}
-  return m}
-function apply(s,m){const b=s.b,p=b[m.fr][m.fc],col=p[0];const cap=m.ep?b[m.fr][m.tc]:b[m.tr][m.tc];
-  b[m.tr][m.tc]=m.promo?col+m.promo:p;b[m.fr][m.fc]=null;if(m.ep)b[m.fr][m.tc]=null;
-  if(m.castle){const R0=m.tr;if(m.castle==='K'){b[R0][5]=b[R0][7];b[R0][7]=null}else{b[R0][3]=b[R0][0];b[R0][0]=null}}
-  if(p[1]==='K'){s.castle[col+'K']=s.castle[col+'Q']=false}
-  for(const[r,c,k]of[[7,0,'wQ'],[7,7,'wK'],[0,0,'bQ'],[0,7,'bK']])if((m.fr===r&&m.fc===c)||(m.tr===r&&m.tc===c))s.castle[k]=false;
-  s.ep=m.dbl?[(m.fr+m.tr)/2,m.fc]:null;return cap}
-function legal(s,col){const en=col==='w'?'b':'w';return pseudo(s,col).filter(m=>{const t={b:s.b.map(r=>r.slice()),castle:{...s.castle},ep:s.ep};apply(t,m);const k=king(t.b,col);return!attacked(t.b,k[0],k[1],en)})}
-function initB(){const b=Array.from({length:8},()=>Array(8).fill(null)),bk='RNBQKBNR';for(let c=0;c<8;c++){b[0][c]='b'+bk[c];b[1][c]='bP';b[6][c]='wP';b[7][c]='w'+bk[c]}return b}
-module.exports={id:'xadrez',name:'Xadrez',min:2,max:2,cat:'Tabuleiro',icon:'♛',desc:'Regras completas: roque, en passant, promoção, xeque-mate e afogamento.',
-legal,
-init(n,o,names){return{names,b:initB(),turn:0,castle:{wK:true,wQ:true,bK:true,bQ:true},ep:null,half:0,caps:{w:[],b:[]},last:null,check:false,over:null,msg:`${names[0]} joga de brancas.`}},
-view(s,i){const v=JSON.parse(JSON.stringify(s));v.me=i;v.moves=i===s.turn&&!s.over?legal(s,i===0?'w':'b'):[];return v},
-act(s,i,a){if(s.over)return'Partida encerrada';if(a.t==='resign'){s.over=`${s.names[i]} abandonou. ${s.names[1-i]} venceu!`;return}
-  if(s.turn!==i)return'Não é sua vez';const col=i===0?'w':'b',f=a.from||[],t=a.to||[];
-  const m=legal(s,col).find(x=>x.fr===f[0]&&x.fc===f[1]&&x.tr===t[0]&&x.tc===t[1]);if(!m)return'Movimento ilegal';
-  if(m.promo&&'QRBN'.includes(a.promo))m.promo=a.promo;const moving=s.b[m.fr][m.fc];const cap=apply(s,m);if(cap)s.caps[col].push(cap);
-  s.half=cap||moving[1]==='P'?0:s.half+1;s.last=m;s.turn=1-i;const en=col==='w'?'b':'w';const k=king(s.b,en);s.check=attacked(s.b,k[0],k[1],col);
-  const nm=legal(s,en);s.msg=s.check?'Xeque!':`Vez de ${s.names[s.turn]}.`;
-  if(!nm.length)s.over=s.check?`Xeque-mate! ${s.names[i]} venceu!`:'Afogamento: empate.';
-  else if(s.half>=100)s.over='Empate pela regra dos 50 lances.';
-  else{const pcs=s.b.flat().filter(Boolean);if(pcs.length===2)s.over='Empate: só restaram os reis.'}},
-bot(s,i){if(s.over||s.turn!==i)return null;const col=i===0?'w':'b',en=col==='w'?'b':'w';const ms=legal(s,col);let best=null,bs=-1e9;
-  for(const m of ms){const p=s.b[m.fr][m.fc];const tgt=m.ep?'xP':s.b[m.tr][m.tc];let sc=(tgt?VAL[tgt[1]]*10:0)+(m.promo?80:0)+Math.random()*3;
-    const t={b:s.b.map(r=>r.slice()),castle:{...s.castle},ep:s.ep};apply(t,m);if(attacked(t.b,m.tr,m.tc,en))sc-=VAL[(m.promo||p[1])]*9;
-    const k=king(t.b,en);if(attacked(t.b,k[0],k[1],col))sc+=4;if(sc>bs){bs=sc;best=m}}
-  return best&&{from:[best.fr,best.fc],to:[best.tr,best.tc]}}
-};
+'use strict';
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+const parse=f=>{const b=[];for(const ch of f){if(ch==='/')continue;if(/\d/.test(ch))for(let i=0;i<+ch;i++)b.push('');else b.push(ch);}return b;};
+const side=ch=>ch?(ch===ch.toUpperCase()?0:1):-1;const inb=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],KG=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],DG=[[1,1],[1,-1],[-1,1],[-1,-1]],ST=[[1,0],[-1,0],[0,1],[0,-1]];
+function attacked(b,sq,by){const r=sq>>3,c=sq&7,pr=by===0?r+1:r-1;for(const dc of [-1,1])if(inb(pr,c+dc)&&b[pr*8+c+dc]===(by===0?'P':'p'))return true;
+ const N=by===0?'N':'n',K=by===0?'K':'k',B=by===0?'B':'b',R=by===0?'R':'r',Q=by===0?'Q':'q';
+ for(const [a,d] of KN)if(inb(r+a,c+d)&&b[(r+a)*8+c+d]===N)return true;for(const [a,d] of KG)if(inb(r+a,c+d)&&b[(r+a)*8+c+d]===K)return true;
+ for(const [dr,dc] of DG){let x=r+dr,y=c+dc;while(inb(x,y)){const p=b[x*8+y];if(p){if(p===B||p===Q)return true;break;}x+=dr;y+=dc;}}
+ for(const [dr,dc] of ST){let x=r+dr,y=c+dc;while(inb(x,y)){const p=b[x*8+y];if(p){if(p===R||p===Q)return true;break;}x+=dr;y+=dc;}}return false;}
+function gen(st){const {board:b,turn:sd,castle,ep}=st,out=[];for(let i=0;i<64;i++){const ch=b[i];if(!ch||side(ch)!==sd)continue;const t=ch.toLowerCase(),r=i>>3,c=i&7;
+  if(t==='p'){const dir=sd===0?-1:1,start=sd===0?6:1,last=sd===0?0:7;const push=(to,x={})=>{if((to>>3)===last)for(const pr of 'qrbn')out.push({from:i,to,promo:pr,...x});else out.push({from:i,to,...x});};
+   if(inb(r+dir,c)&&!b[(r+dir)*8+c]){push((r+dir)*8+c);if(r===start&&!b[(r+2*dir)*8+c])out.push({from:i,to:(r+2*dir)*8+c,dbl:true});}
+   for(const dc of [-1,1]){if(!inb(r+dir,c+dc))continue;const to=(r+dir)*8+c+dc;if(b[to]&&side(b[to])!==sd)push(to);else if(to===ep)push(to,{ep:true});}}
+  else if(t==='n'||t==='k'){for(const [a,d] of (t==='n'?KN:KG)){if(!inb(r+a,c+d))continue;const to=(r+a)*8+c+d;if(!b[to]||side(b[to])!==sd)out.push({from:i,to});}
+   if(t==='k'){const row=sd===0?7:0,ks=sd===0?'K':'k',qs=sd===0?'Q':'q',R=sd===0?'R':'r';if(i===row*8+4&&!attacked(b,i,1-sd)){
+     if(castle[ks]&&b[row*8+7]===R&&!b[row*8+5]&&!b[row*8+6]&&!attacked(b,row*8+5,1-sd)&&!attacked(b,row*8+6,1-sd))out.push({from:i,to:row*8+6,castle:'K'});
+     if(castle[qs]&&b[row*8]===R&&!b[row*8+1]&&!b[row*8+2]&&!b[row*8+3]&&!attacked(b,row*8+3,1-sd)&&!attacked(b,row*8+2,1-sd))out.push({from:i,to:row*8+2,castle:'Q'});}}}
+  else{const dirs=t==='b'?DG:t==='r'?ST:[...DG,...ST];for(const [dr,dc] of dirs){let x=r+dr,y=c+dc;while(inb(x,y)){const to=x*8+y;if(!b[to])out.push({from:i,to});else{if(side(b[to])!==sd)out.push({from:i,to});break;}x+=dr;y+=dc;}}}}return out;}
+function apply(st,m){const b=st.board.slice(),ch=b[m.from],sd=st.turn;const castle={...st.castle};let cap=b[m.to];if(m.ep){const cp=(m.from>>3)*8+(m.to&7);cap=b[cp];b[cp]='';}
+ b[m.to]=m.promo?(sd===0?m.promo.toUpperCase():m.promo):ch;b[m.from]='';if(m.castle){const row=sd===0?7:0;if(m.castle==='K'){b[row*8+5]=b[row*8+7];b[row*8+7]='';}else{b[row*8+3]=b[row*8];b[row*8]='';}}
+ if(ch==='K'){castle.K=castle.Q=false;}if(ch==='k'){castle.k=castle.q=false;}for(const [sq,f] of [[63,'K'],[56,'Q'],[7,'k'],[0,'q']])if(m.from===sq||m.to===sq)castle[f]=false;
+ return {board:b,turn:1-sd,castle,ep:m.dbl?(m.from+m.to)/2:-1,half:(ch.toLowerCase()==='p'||cap)?0:st.half+1,full:st.full+(sd===1?1:0),cap};}
+const kingSq=(b,sd)=>b.indexOf(sd===0?'K':'k');
+const inCheck=(st,sd=st.turn)=>attacked(st.board,kingSq(st.board,sd),1-sd);
+function legal(st){return gen(st).filter(m=>{const n=apply(st,m);return !attacked(n.board,kingSq(n.board,st.turn),1-st.turn);});}
+const key=st=>st.board.map(x=>x||'.').join('')+st.turn+(st.castle.K?'K':'')+(st.castle.Q?'Q':'')+(st.castle.k?'k':'')+(st.castle.q?'q':'')+st.ep;
+function insufficient(b){const ps=b.filter(x=>x&&x.toLowerCase()!=='k');if(!ps.length)return true;if(ps.length===1&&'nb'.includes(ps[0].toLowerCase()))return true;return false;}
+const sq=i=>'abcdefgh'[i&7]+(8-(i>>3));
+const VAL={p:100,n:320,b:330,r:500,q:900,k:0};
+function evalB(b){let v=0;for(let i=0;i<64;i++){const ch=b[i];if(!ch)continue;const t=ch.toLowerCase(),sd=side(ch),r=i>>3,c=i&7;let x=VAL[t];const cen=3.5-Math.max(Math.abs(c-3.5),Math.abs(r-3.5));if(t==='n'||t==='b')x+=cen*8;if(t==='p'){x+=cen*3+((sd===0?6-r:r-1))*5;}v+=sd===0?x:-x;}return v;}
+function over(s){const lm=legal(s);if(!lm.length)return inCheck(s)?{winner:1-s.turn,reason:'Xeque-mate'}:{winner:'draw',reason:'Afogamento (empate)'};if(insufficient(s.board))return {winner:'draw',reason:'Material insuficiente'};if(s.half>=100)return {winner:'draw',reason:'Regra dos 50 lances'};if((s.hist[key(s)]||0)>=3)return {winner:'draw',reason:'Tripla repetição'};return null;}
+function fresh(s){s.board=parse(START);s.turn=0;s.castle={K:true,Q:true,k:true,q:true};s.ep=-1;s.half=0;s.full=1;s.hist={};s.hist[key(s)]=1;s.phase='play';s.result=null;s.last=null;s.captured=[[],[]];s.drawOffer=null;s.moves=[];}
+module.exports={title:'Xadrez',min:2,max:2,legal,apply,inCheck,gen,attacked,
+ create(){const s={seat:[0,1],scores:[0,0,0],games:1};fresh(s);return s;},
+ turn:s=>s.phase==='play'?s.seat[s.turn]:null,over:()=>false,
+ view(s,p){const me=s.seat.indexOf(p);const mine=s.phase==='play'&&s.turn===me;const lm=mine?legal(s).map(m=>({from:m.from,to:m.to,promo:m.promo||null})):[];return {you:p,side:me,board:s.board,turn:s.turn,legal:lm,check:s.phase==='play'&&inCheck(s)?kingSq(s.board,s.turn):-1,last:s.last,captured:s.captured,result:s.result,phase:s.phase,drawOffer:s.drawOffer,moves:s.moves.slice(-40),full:s.full,scores:s.scores,seats:s.seat,games:s.games};},
+ actions:{
+  move(s,p,[from,to,promo]){if(s.phase!=='play')throw Error('Partida encerrada');if(p!==s.seat[s.turn])throw Error('Não é sua vez');from=Number(from);to=Number(to);const all=legal(s).filter(m=>m.from===from&&m.to===to);if(!all.length)throw Error('Movimento ilegal');const m=all.length>1?(all.find(x=>x.promo===(promo||'q'))||(()=>{throw Error('Escolha a peça da promoção');})()):all[0];const n=apply(s,m);const ch=s.board[m.from];if(n.cap)s.captured[s.turn].push(n.cap);s.moves.push((ch.toUpperCase()==='P'?'':ch.toUpperCase())+sq(m.from)+(n.cap?'x':'-')+sq(m.to)+(m.promo?'='+m.promo.toUpperCase():'')+(m.castle?(m.castle==='K'?' O-O':' O-O-O'):''));
+   Object.assign(s,{board:n.board,turn:n.turn,castle:n.castle,ep:n.ep,half:n.half,full:n.full});s.last={from:m.from,to:m.to};s.drawOffer=null;s.hist[key(s)]=(s.hist[key(s)]||0)+1;const r=over(s);if(r){s.result=r;s.phase='end';if(r.winner==='draw'){s.scores[2]++;}else s.scores[s.seat[r.winner]]++;}},
+  resign(s,p){if(s.phase!=='play')throw Error('Partida encerrada');const me=s.seat.indexOf(p);s.result={winner:1-me,reason:'Desistência'};s.phase='end';s.scores[s.seat[1-me]]++;},
+  draw(s,p){if(s.phase!=='play')throw Error('Partida encerrada');if(s.drawOffer===null)s.drawOffer=p;else if(s.drawOffer!==p){s.result={winner:'draw',reason:'Empate por acordo'};s.phase='end';s.scores[2]++;}},
+  declinedraw(s){s.drawOffer=null;},
+  rematch(s){if(s.phase!=='end')throw Error('A partida ainda não terminou');s.seat=[s.seat[1],s.seat[0]];s.games++;fresh(s);},next(s){if(s.phase!=='end')throw Error('A partida ainda não terminou');s.seat=[s.seat[1],s.seat[0]];s.games++;fresh(s);}},
+ bot(s,p){if(s.drawOffer!==null&&s.drawOffer!==p)return [['declinedraw',[]]];if(s.phase!=='play'||s.seat[s.turn]!==p)return null;const ms=legal(s);if(!ms.length)return null;let bestV=-1e9,pick=[];const sd=s.turn;for(const m of ms){const n=apply(s,m);let v;const nl=legal(n);if(!nl.length)v=inCheck(n,n.turn)?99999:0;else{let worst=1e9;for(const r of nl){const n2=apply(n,r);const sc=evalB(n2.board);worst=Math.min(worst,sd===0?sc:-sc);}v=worst;}if(m.promo&&m.promo!=='q')v-=500;if(v>bestV+8){bestV=v;pick=[m];}else if(Math.abs(v-bestV)<=8){if(v>bestV)bestV=v;pick.push(m);}}
+  const m=pick[Math.floor(Math.random()*pick.length)];return [['move',[m.from,m.to,m.promo||undefined]],...ms.slice(0,5).map(x=>['move',[x.from,x.to,x.promo||undefined]])];}};

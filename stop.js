@@ -1,35 +1,13 @@
-const{pick}=require('./util');
-const CATS=['Nome','Cidade/País','Animal','Fruta/Comida','Cor','Objeto','Profissão','Marca'];
-const BANK={Nome:'Ana Bruno Carla Daniel Eduardo Fernanda Gabriel Helena Igor Júlia Lucas Mariana Nicolas Olívia Pedro Rafael Sofia Tiago Valéria Wagner'.split(' '),
-'Cidade/País':'Argentina Brasília Curitiba Dinamarca Espanha França Goiânia Holanda Itália Jundiaí Lisboa Manaus Natal Osasco Paris Recife Salvador Toronto Uruguai Vitória'.split(' '),
-Animal:'Abelha Baleia Cavalo Dromedário Elefante Foca Girafa Hipopótamo Iguana Jacaré Leão Macaco Nhandu Onça Pato Rato Sapo Tatu Urso Vaca'.split(' '),
-'Fruta/Comida':'Abacaxi Banana Caju Damasco Esfiha Figo Goiaba Hambúrguer Inhame Jabuticaba Laranja Manga Nhoque Omelete Pera Romã Sushi Tomate Uva Vatapá'.split(' '),
-Cor:'Azul Bege Cinza Dourado Esmeralda Fúcsia Grafite Hortelã Índigo Jade Lilás Marrom Nude Ocre Preto Rosa Salmão Turquesa Uva Verde'.split(' '),
-Objeto:'Agulha Bola Cadeira Dado Escova Faca Garfo Halter Isqueiro Jarra Lápis Mesa Notebook Óculos Panela Régua Sofá Tesoura Urna Vassoura'.split(' '),
-'Profissão':'Advogado Bombeiro Cozinheiro Dentista Engenheiro Farmacêutico Garçom Historiador Instrutor Jornalista Livreiro Médico Nutricionista Odontólogo Professor Radialista Sapateiro Taxista Urologista Veterinário'.split(' '),
-Marca:'Adidas Bic Coca-Cola Dell Esso Ferrari Gol Havaianas Ipiranga Jeep Lacta Mizuno Nike Omo Puma Renault Samsung Toyota Uber Volkswagen'.split(' ')};
-const LET='ABCDEFGILMNOPRSTUV'.split('');
-const norm=w=>String(w||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function newRound(s){s.round++;let l;do{l=pick(LET)}while(s.used.includes(l));s.used.push(l);s.letter=l;s.phase='write';s.answers=Array.from({length:s.n},()=>({}));s.inv={};s.timer=180;s.stopBy=null;s.msg=`Rodada ${s.round}/${s.rounds}: letra ${l}!`}
-function score(s){const pts=Array(s.n).fill(0);const det={};
-  for(const c of CATS){const vals=s.answers.map((a,p)=>{const w=norm(a[c]);return w&&w[0]===norm(s.letter)&&!s.inv[p+'|'+c]?w:''});
-    vals.forEach((w,p)=>{let v=0;if(w){v=vals.filter(x=>x===w).length>1?5:10;if(vals.filter(Boolean).length===1)v=15}pts[p]+=v;det[p+'|'+c]=v})}
-  return{pts,det}}
-module.exports={id:'stop',name:'Stop (Adedonha)',min:2,max:10,cat:'Salão',icon:'✍️',desc:'8 categorias, 5 rodadas. Única vale 10, repetida 5, só você respondeu 15.',
-CATS,
-init(n,o,names){const s={n,names,round:0,rounds:5,used:[],total:Array(n).fill(0),over:null};newRound(s);return s},
-view(s,i){const v=JSON.parse(JSON.stringify(s));v.me=i;v.cats=CATS;if(s.phase==='write')v.answers=s.answers.map((a,p)=>p===i?a:{filled:Object.values(a).filter(x=>String(x).trim()).length});else v.score=score(s);return v},
-tick(s){if(s.over)return;if(s.phase==='write'||s.phase==='review'){if(--s.timer<=0){if(s.phase==='write'){s.phase='review';s.timer=60;s.msg='Tempo esgotado! Confira as respostas.'}else this.act(s,0,{t:'next',force:1});return true}if(s.timer%2===0)return true}},
-act(s,i,a){if(s.over)return'Fim de jogo';
-  if(a.t==='save'){if(s.phase!=='write')return'Fase de revisão';const o={};for(const c of CATS)o[c]=String((a.answers||{})[c]||'').slice(0,30);s.answers[i]=o;return}
-  if(a.t==='stop'){if(s.phase!=='write')return'Já parou';if(a.answers)this.act(s,i,{t:'save',answers:a.answers});
-    const miss=CATS.filter(c=>norm(s.answers[i][c])[0]!==norm(s.letter));if(miss.length)return`Preencha tudo com ${s.letter} antes do STOP (faltam ${miss.length})`;
-    s.phase='review';s.timer=60;s.stopBy=i;s.msg=`STOP! ${s.names[i]} parou. Revisem as respostas.`;return}
-  if(a.t==='invalid'){if(s.phase!=='review')return'Só na revisão';const k=(a.p|0)+'|'+a.c;s.inv[k]=!s.inv[k];return}
-  if(a.t==='next'){if(s.phase!=='review')return'Só na revisão';const{pts}=score(s);pts.forEach((v,p)=>s.total[p]+=v);
-    if(s.round>=s.rounds){const m=Math.max(...s.total);s.over=`${s.names[s.total.indexOf(m)]} venceu com ${m} pontos!`;s.phase='end';return}newRound(s);return}
-  return'Ação inválida'},
-bot(s,i){if(s.over)return null;
-  if(s.phase==='write'){const a=s.answers[i];if(Object.keys(a).length)return null;const o={};for(const c of CATS){const w=BANK[c].filter(x=>norm(x)[0]===norm(s.letter));o[c]=w.length&&Math.random()<.85?pick(w):''}return{t:'save',answers:o}}
-  return null}
-};
+'use strict';
+const dictionaries={
+ nome:['ana','andre','alice','bruno','beatriz','bia','carlos','camila','caio','daniel','diana','davi','eduardo','elisa','enzo','fernando','fabiana','felipe','gabriel','giovana','guilherme','helena','henrique','igor','isabela','joao','julia','jose','karina','kaue','lucas','luiza','laura','marcos','maria','miguel','nicolas','natalia','olivia','otavio','paulo','pedro','patricia','rafael','renata','rodrigo','sofia','samuel','sandra','thiago','tereza','tomas','ulisses','valentina','vitor','vera','wagner','william','xavier','yasmin','yuri','zeca','zilda'],
+ cidade:['aracaju','belem','belo horizonte','brasilia','boa vista','campinas','curitiba','cuiaba','campo grande','florianopolis','fortaleza','goiania','guarulhos','jundiai','joao pessoa','londrina','lisboa','maceio','manaus','macapa','natal','niteroi','osasco','paris','porto alegre','porto velho','palmas','recife','rio de janeiro','rio branco','roma','salvador','santos','sao paulo','sao luis','teresina','toquio','uberaba','uberlandia','vitoria','xangai','zurique','londres','madri','nova york'],
+ animal:['anta','arara','aguia','abelha','baleia','borboleta','boi','cachorro','camelo','cavalo','coruja','cobra','capivara','elefante','emu','foca','formiga','falcao','gato','girafa','galinha','golfinho','hipopotamo','hiena','iguana','jacare','jaguar','leao','lobo','lagarto','macaco','morcego','onca','ovelha','ornitorrinco','pato','peixe','pinguim','porco','rato','raposa','rinoceronte','sapo','tartaruga','tigre','tubarao','urso','urubu','vaca','veado','xerife','zebra'],
+ objeto:['abajur','anel','armario','bola','bolsa','balde','cadeira','caneta','celular','chave','copo','cama','computador','dado','escova','espelho','escada','faca','garrafa','garfo','geladeira','janela','jarra','lapis','livro','lampada','mesa','mochila','martelo','oculos','panela','pente','porta','prato','relogio','radio','sapato','sofa','telefone','tesoura','televisao','violao','vaso','ventilador','xicara'],
+ comida:['abacate','abacaxi','arroz','acai','banana','batata','bolo','biscoito','carne','cenoura','chocolate','cuscuz','doce','empada','esfiha','feijao','frango','farofa','goiaba','gelatina','hamburguer','iogurte','jiló','laranja','lasanha','limao','macarrao','maca','melancia','manga','ovo','omelete','pao','pizza','pastel','queijo','quibe','salada','sopa','sorvete','tapioca','tomate','uva','vinagrete','xinxim']};
+const normalize=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const sets=Object.fromEntries(Object.entries(dictionaries).map(([k,v])=>[k,new Set(v.map(normalize))]));
+const CATEGORIES=Object.keys(dictionaries);
+function detail(letter,answers){const L=normalize(letter);return answers.map(a=>CATEGORIES.map((c,j)=>{const raw=String((a&&a[j])||'').trim().slice(0,40),t=normalize(raw);if(!t)return {text:'',status:'empty'};if(!t.startsWith(L)||t.length<2)return {text:raw,norm:t,status:'invalid'};return {text:raw,norm:t,status:sets[c].has(t)?'valid':'pending'};}));}
+function points(det){const ok=e=>e.status==='valid'||e.status==='approved';const pts=det.map(()=>0),per=det.map(r=>r.map(()=>0));for(let j=0;j<CATEGORIES.length;j++){const cnt=new Map();det.forEach(r=>{const e=r[j];if(ok(e))cnt.set(e.norm,(cnt.get(e.norm)||0)+1);});det.forEach((r,i)=>{const e=r[j];if(ok(e)){const v=cnt.get(e.norm)>1?5:10;per[i][j]=v;pts[i]+=v;}});}return {pts,per};}
+module.exports={normalize,dictionaries,CATEGORIES,detail,points};
