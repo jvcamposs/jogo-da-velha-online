@@ -1,20 +1,43 @@
-'use strict';
-const crypto=require('crypto');const rnd=n=>crypto.randomInt(n);
-const SHIPS=[['Porta-aviões',5],['Encouraçado',4],['Cruzador',3],['Fragata',3],['Submarino',2],['Patrulha',2],['Lancha',2]];
-const int=v=>{const n=Number(v);if(!Number.isInteger(n))throw Error('Parâmetro inválido');return n;};
-function fleet(){for(let tries=0;tries<500;tries++){const taken=new Set(),ships=[];let ok=true;for(const [name,size] of SHIPS){let placed=false;for(let t=0;t<300&&!placed;t++){const h=rnd(2)===0,r=rnd(h?10:11-size),c=rnd(h?11-size:10),cells=Array.from({length:size},(_,k)=>(r+(h?0:k))*10+c+(h?k:0));let clash=false;for(const x of cells){const rr=Math.floor(x/10),cc=x%10;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const R=rr+a,C=cc+b;if(R>=0&&R<10&&C>=0&&C<10&&taken.has(R*10+C))clash=true;}}if(clash)continue;cells.forEach(x=>taken.add(x));ships.push({name,size,cells,horizontal:h});placed=true;}if(!placed){ok=false;break;}}if(ok)return ships;}throw Error('Não foi possível posicionar a frota');}
-const sunkIdx=(s,att,i)=>s.fleets[1-att][i].cells.every(c=>s.shots[att].some(x=>x.cell===c));
-module.exports={title:'Batalha Naval',min:2,max:2,SHIPS,
- create(){return {fleets:[fleet(),fleet()],shots:[[],[]],turn:0,starter:0,winner:null,phase:'play',scores:[0,0],round:1,last:null};},
- turn:s=>s.phase==='play'?s.turn:null,over:()=>false,
- view(s,p){const o=1-p;const sunk=s.fleets[o].map((sh,i)=>sunkIdx(s,p,i)?sh:null).filter(Boolean);return {you:p,turn:s.turn,phase:s.phase,winner:s.winner,scores:s.scores,round:s.round,last:s.last,
-   mine:s.fleets[p],incoming:s.shots[o],outgoing:s.shots[p],sunk,remaining:s.fleets[o].length-sunk.length,myRemaining:s.fleets[p].filter((sh,i)=>!sunkIdx(s,o,i)).length,canShuffle:s.phase==='play'&&!s.shots[0].length&&!s.shots[1].length,
-   revealed:s.phase==='end'?s.fleets[o]:null,fleetNames:SHIPS.map(x=>x[0])};},
- actions:{
-  shoot(s,p,[cell]){cell=int(cell);if(s.phase!=='play')throw Error('Rodada encerrada');if(p!==s.turn)throw Error('Não é sua vez');if(cell<0||cell>99||s.shots[p].some(x=>x.cell===cell))throw Error('Disparo inválido');const o=1-p;const idx=s.fleets[o].findIndex(sh=>sh.cells.includes(cell));const e={cell,hit:idx>=0,sunk:-1};s.shots[p].push(e);if(idx>=0&&sunkIdx(s,p,idx))e.sunk=idx;s.last={by:p,cell,hit:e.hit,sunk:e.sunk>=0?s.fleets[o][idx].name:null};if(s.fleets[o].every((_,i)=>sunkIdx(s,p,i))){s.winner=p;s.scores[p]++;s.phase='end';}else s.turn=o;},
-  shuffle(s,p){if(s.shots[0].length||s.shots[1].length||s.phase!=='play')throw Error('A batalha já começou');s.fleets[p]=fleet();},
-  next(s){if(s.phase!=='end')throw Error('A rodada ainda não terminou');s.fleets=[fleet(),fleet()];s.shots=[[],[]];s.winner=null;s.last=null;s.round++;s.starter=1-s.starter;s.turn=s.starter;s.phase='play';}},
- bot(s,p){if(s.phase!=='play'||s.turn!==p)return null;const mine=s.shots[p],done=new Set(mine.map(x=>x.cell));const sunkCells=new Set();mine.forEach(x=>{if(x.sunk>=0)s.fleets[1-p][x.sunk].cells.forEach(c=>sunkCells.add(c));});const open=mine.filter(x=>x.hit&&!sunkCells.has(x.cell));const cand=new Set();const nb=c=>{const r=Math.floor(c/10),k=c%10,a=[];if(r>0)a.push(c-10);if(r<9)a.push(c+10);if(k>0)a.push(c-1);if(k<9)a.push(c+1);return a;};
-  if(open.length){for(const h of open){for(const d of nb(h.cell))if(!done.has(d))cand.add(d);}if(open.length>1){const line=[];for(const h of open)for(const g of open)if(h!==g&&(Math.abs(h.cell-g.cell)===1||Math.abs(h.cell-g.cell)===10)){const step=g.cell-h.cell;for(const t of [h.cell-step,g.cell+step])if(t>=0&&t<100&&!done.has(t)&&(Math.abs(step)===10||Math.floor(t/10)===Math.floor(h.cell/10)))line.push(t);}if(line.length)return [['shoot',[line[rnd(line.length)]]]];}}
-  if(cand.size){const a=[...cand];return [['shoot',[a[rnd(a.length)]]]];}
-  const free=[];for(let i=0;i<100;i++)if(!done.has(i)&&!nb(i).some(n=>sunkCells.has(n))&&(Math.floor(i/10)+i%10)%2===0)free.push(i);const any=free.length?free:Array.from({length:100},(_,i)=>i).filter(i=>!done.has(i));return [['shoot',[any[rnd(any.length)]]]];}};
+const SHIPS=[['Porta-aviões',5],['Encouraçado',4],['Cruzador',3],['Submarino',3],['Contratorpedeiro',2],['Corveta',2],['Patrulha',2]];
+const N=10,key=(r,c)=>r+','+c;
+function fleet(){for(let t=0;t<500;t++){const occ=new Set(),f=[];let ok=true;
+  for(const[n,l]of SHIPS){let placed=false;
+    for(let k=0;k<200&&!placed;k++){const h=Math.random()<.5,r=Math.random()*(h?N:N-l+1)|0,c=Math.random()*(h?N-l+1:N)|0;
+      const cells=[];for(let j=0;j<l;j++)cells.push(h?[r,c+j]:[r+j,c]);
+      if(cells.some(([a,b])=>{for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)if(occ.has(key(a+x,b+y)))return true;return false}))continue;
+      cells.forEach(([a,b])=>occ.add(key(a,b)));f.push({n,l,h,cells,hits:0});placed=true}
+    if(!placed){ok=false;break}}
+  if(ok)return f}throw new Error('frota')}
+module.exports={id:'naval',name:'Batalha Naval',min:2,max:2,cat:'Tabuleiro',icon:'⚓',desc:'Mapa 10×10, 7 navios. Acertou, joga de novo.',
+init(n,o,names){return{names,phase:'setup',fleets:[fleet(),fleet()],shots:[{},{}],ready:[false,false],turn:0,last:[null,null],over:null,msg:'Posicione sua frota e clique em Pronto.'}},
+view(s,i){const me=i<0?0:i,op=1-me;
+  const sunkOp=s.fleets[op].filter(f=>f.hits>=f.l);
+  return{names:s.names,phase:s.phase,turn:s.turn,over:s.over,msg:s.msg,ready:s.ready,me,
+    myFleet:s.fleets[me],incoming:s.shots[op],myShots:s.shots[me],lastIn:s.last[op],lastOut:s.last[me],
+    enemySunk:s.over?s.fleets[op]:sunkOp,afloat:[s.fleets[me].filter(f=>f.hits<f.l).length,s.fleets[op].filter(f=>f.hits<f.l).length]}},
+act(s,i,a){if(s.over)return'Partida encerrada';
+  if(s.phase==='setup'){
+    if(a.t==='shuffle'){if(s.ready[i])return'Você já confirmou';s.fleets[i]=fleet();return}
+    if(a.t==='ready'){s.ready[i]=true;if(s.ready[0]&&s.ready[1]){s.phase='battle';s.msg='Batalha! '+s.names[0]+' começa.'}return}
+    return'Confirme a frota primeiro'}
+  if(a.t!=='fire')return'Ação inválida';if(s.turn!==i)return'Não é sua vez';
+  const r=a.r|0,c=a.c|0;if(r<0||r>=N||c<0||c>=N)return'Fora do mapa';const k=key(r,c);if(s.shots[i][k])return'Você já atirou aí';
+  const op=1-i,ship=s.fleets[op].find(f=>f.cells.some(([x,y])=>x===r&&y===c));s.last[i]=[r,c];
+  if(ship){s.shots[i][k]='h';ship.hits++;
+    if(ship.hits>=ship.l){s.msg=`${s.names[i]} afundou o ${ship.n}!`;if(s.fleets[op].every(f=>f.hits>=f.l)){s.over=s.names[i]+' venceu a batalha!';s.winner=i}}
+    else s.msg=`${s.names[i]} acertou um navio e joga de novo.`}
+  else{s.shots[i][k]='m';s.turn=op;s.msg=`${s.names[i]} errou (água). Vez de ${s.names[op]}.`}},
+bot(s,i){if(s.over)return null;
+  if(s.phase==='setup')return s.ready[i]?null:{t:'ready'};if(s.turn!==i)return null;
+  const sh=s.shots[i],op=1-i,sunk=new Set();s.fleets[op].filter(f=>f.hits>=f.l).forEach(f=>f.cells.forEach(([a,b])=>sunk.add(key(a,b))));
+  const hits=Object.keys(sh).filter(k=>sh[k]==='h'&&!sunk.has(k)).map(k=>k.split(',').map(Number));
+  const free=(r,c)=>r>=0&&r<N&&c>=0&&c<N&&!sh[key(r,c)];
+  if(hits.length){const cand=[];
+    if(hits.length>1){const h=hits.every(x=>x[0]===hits[0][0]);const sorted=hits.sort((a,b)=>h?a[1]-b[1]:a[0]-b[0]);const A=sorted[0],B=sorted[sorted.length-1];
+      if(h){cand.push([A[0],A[1]-1],[B[0],B[1]+1])}else{cand.push([A[0]-1,A[1]],[B[0]+1,B[1]])}}
+    for(const[r,c]of hits)cand.push([r+1,c],[r-1,c],[r,c+1],[r,c-1]);
+    const ok=cand.filter(([r,c])=>free(r,c));if(ok.length)return{t:'fire',r:ok[0][0],c:ok[0][1]}}
+  const opts=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(free(r,c)&&(r+c)%2===0)opts.push([r,c]);
+  if(!opts.length)for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(free(r,c))opts.push([r,c]);
+  const p=opts[Math.random()*opts.length|0];return{t:'fire',r:p[0],c:p[1]}}
+};

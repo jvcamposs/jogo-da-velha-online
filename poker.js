@@ -1,56 +1,66 @@
-'use strict';
-const crypto=require('crypto');const rnd=n=>crypto.randomInt(n);
-const NAMES=['Carta alta','Par','Dois pares','Trinca','Sequência','Flush','Full house','Quadra','Straight flush'];
-const int=v=>{const n=Number(v);if(!Number.isInteger(n))throw Error('Valor inválido');return n;};
-function eval5(c){const r=c.map(x=>x.r).sort((a,b)=>b-a),fl=c.every(x=>x.s===c[0].s),cnt={};r.forEach(v=>cnt[v]=(cnt[v]||0)+1);const g=Object.entries(cnt).map(([v,n])=>[+v,n]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]);let st=0;const u=[...new Set(r)];if(u.length===5){if(u[0]-u[4]===4)st=u[0];else if(u[0]===12&&u[1]===3&&u[4]===0)st=3;}
- let cat,k;if(fl&&st){cat=8;k=[st];}else if(g[0][1]===4){cat=7;k=[g[0][0],g[1][0]];}else if(g[0][1]===3&&g[1][1]===2){cat=6;k=[g[0][0],g[1][0]];}else if(fl){cat=5;k=r;}else if(st){cat=4;k=[st];}else if(g[0][1]===3){cat=3;k=g.map(x=>x[0]);}else if(g[0][1]===2&&g[1][1]===2){cat=2;k=g.map(x=>x[0]);}else if(g[0][1]===2){cat=1;k=g.map(x=>x[0]);}else{cat=0;k=r;}
- return [cat,...k];}
-const num=a=>{let n=0;for(let i=0;i<6;i++)n=n*15+(a[i]||0);return n;};
-function best(cards){let b=-1,arr=null;const n=cards.length;if(n<5)return {score:-1,cat:-1};(function pick(st,left,cur){if(!left){const a=eval5(cur.map(i=>cards[i])),v=num(a);if(v>b){b=v;arr=a;}return;}for(let i=st;i<=n-left;i++)pick(i+1,left-1,[...cur,i]);})(0,5,[]);return {score:b,cat:arr[0],royal:arr[0]===8&&arr[1]===12};}
-const handName=b=>b.royal?'Royal flush':NAMES[b.cat];
-function deck(){const d=[];for(let r=0;r<13;r++)for(let s=0;s<4;s++)d.push({r,s});for(let i=d.length-1;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]];}return d;}
-const log=(s,m)=>{s.log.push(m);if(s.log.length>30)s.log.shift();};const nm=(s,p)=>s.names&&s.names[p]||`Jogador ${p+1}`;
-function nextFrom(s,p,f){for(let k=1;k<=s.n;k++){const q=(p+k)%s.n;if(f(q))return q;}return -1;}
-function startHand(s){const alive=s.stack.map((v,i)=>v>0?i:-1).filter(i=>i>=0);if(alive.length<2){s.winner=alive[0]??0;s.phase='show';return;}
- s.handNo++;s.button=s.button<0?alive[0]:nextFrom(s,s.button,q=>s.stack[q]>0);const d=deck();const h={hole:Array(s.n).fill(null),community:[],bets:Array(s.n).fill(0),contrib:Array(s.n).fill(0),folded:s.stack.map(v=>v<=0),allin:Array(s.n).fill(false),acted:Array(s.n).fill(false),cur:0,minRaise:s.bb,street:0,turn:-1};
- alive.forEach(i=>{h.hole[i]=[d.pop(),d.pop()];});h.community=[d.pop(),d.pop(),d.pop(),d.pop(),d.pop()];s.h=h;s.result=null;s.phase='bet';
- const inHand=q=>!h.folded[q];const sbp=alive.length===2?s.button:nextFrom(s,s.button,inHand),bbp=nextFrom(s,sbp,inHand);s.sbp=sbp;s.bbp=bbp;
- const post=(p,a)=>{const x=Math.min(a,s.stack[p]);s.stack[p]-=x;h.bets[p]+=x;h.contrib[p]+=x;if(!s.stack[p])h.allin[p]=true;};post(sbp,s.sb);post(bbp,s.bb);h.cur=Math.max(h.bets[sbp],h.bets[bbp]);
- log(s,`Mão ${s.handNo}: ${nm(s,s.button)} é o dealer. Blinds ${s.sb}/${s.bb}.`);
- const first=nextFrom(s,bbp,q=>inHand(q)&&!h.allin[q]);h.turn=first;if(alive.filter(q=>!h.allin[q]).length<=1&&h.bets.every((b,i)=>h.folded[i]||h.allin[i]||b>=h.cur))advance(s);}
-function advance(s){const h=s.h;for(;;){const live=h.folded.map((f,i)=>f?-1:i).filter(i=>i>=0);if(live.length===1)return award(s,live[0]);const can=live.filter(i=>!h.allin[i]);
-  if(h.street===3&&roundDone(s)||h.street>3)return showdown(s);if(!roundDone(s))return;h.street++;if(h.street>3)return showdown(s);h.bets.fill(0);h.cur=0;h.minRaise=s.bb;h.acted.fill(false);
-  if(h.street===1)log(s,'Flop.');else if(h.street===2)log(s,'Turn.');else log(s,'River.');
-  if(can.length<=1)continue;h.turn=nextFrom(s,s.button,q=>!h.folded[q]&&!h.allin[q]);return;}}
-function roundDone(s){const h=s.h;const live=h.folded.map((f,i)=>f?-1:i).filter(i=>i>=0),can=live.filter(i=>!h.allin[i]);if(can.length===0)return true;if(can.length===1)return h.bets[can[0]]>=Math.max(...live.map(i=>h.bets[i]));return can.every(i=>h.acted[i]&&h.bets[i]===h.cur);}
-function award(s,w){const h=s.h,tot=h.contrib.reduce((a,b)=>a+b,0);s.stack[w]+=tot;const gains={};gains[w]=tot;s.result={uncontested:true,gains,pots:[{amount:tot,winners:[w]}],shown:[],hands:{}};log(s,`${nm(s,w)} ganhou ${tot} (todos desistiram).`);finish(s);}
-function showdown(s){const h=s.h,live=h.folded.map((f,i)=>f?-1:i).filter(i=>i>=0);const sc={},hands={};live.forEach(i=>{const b=best([...h.hole[i],...h.community]);sc[i]=b.score;hands[i]=handName(b);});
- const levels=[...new Set(h.contrib.filter(x=>x>0))].sort((a,b)=>a-b);let prev=0;const gains={},pots=[];let last=null;for(const lv of levels){const amount=h.contrib.reduce((a,c)=>a+Math.max(0,Math.min(c,lv)-prev),0);prev=lv;const el=live.filter(i=>h.contrib[i]>=lv);if(!el.length){if(last)last.amount+=amount;continue;}const top=Math.max(...el.map(i=>sc[i]));const ws=el.filter(i=>sc[i]===top);const share=Math.floor(amount/ws.length);let rem=amount-share*ws.length;const ordered=[...ws].sort((a,b)=>((a-s.button+s.n-1)%s.n)-((b-s.button+s.n-1)%s.n));ordered.forEach(w=>{const g=share+(rem>0?1:0);if(rem>0)rem--;gains[w]=(gains[w]||0)+g;s.stack[w]+=g;});last={amount,winners:ws};pots.push(last);}
- s.result={uncontested:false,gains,pots,shown:live,hands};Object.keys(gains).forEach(w=>log(s,`${nm(s,Number(w))} ganhou ${gains[w]} com ${hands[w]}.`));finish(s);}
-function finish(s){s.phase='show';const alive=s.stack.map((v,i)=>v>0?i:-1).filter(i=>i>=0);if(alive.length<2){s.winner=alive[0]??0;log(s,`${nm(s,s.winner)} ficou com todas as fichas!`);}}
-function act(s,p,type,to){if(s.phase!=='bet')throw Error('Não há mão em andamento');const h=s.h;if(p!==h.turn)throw Error('Não é sua vez');const need=h.cur-h.bets[p];
- const put=a=>{s.stack[p]-=a;h.bets[p]+=a;h.contrib[p]+=a;if(!s.stack[p])h.allin[p]=true;};
- if(type==='fold'){h.folded[p]=true;log(s,`${nm(s,p)} desistiu.`);}
- else if(type==='check'){if(need>0)throw Error('Há aposta a pagar: pague ou desista');h.acted[p]=true;log(s,`${nm(s,p)} passou.`);}
- else if(type==='call'){if(need<=0)throw Error('Nada a pagar: use passar');put(Math.min(need,s.stack[p]));h.acted[p]=true;log(s,`${nm(s,p)} pagou ${Math.min(need,h.bets[p])}.`);}
- else if(type==='raise'||type==='allin'){const maxTo=h.bets[p]+s.stack[p];let t=type==='allin'?maxTo:int(to);if(t>maxTo)throw Error('Você não tem fichas suficientes');if(t<=h.cur&&!(t===maxTo&&type==='allin'))throw Error('O aumento precisa superar a aposta atual (ou use pagar)');const minTo=h.cur+h.minRaise;if(t<minTo&&t!==maxTo)throw Error(`Aumento mínimo: ${minTo}`);const by=t-h.cur;put(t-h.bets[p]);if(h.bets[p]>h.cur){if(by>=h.minRaise)h.minRaise=by;h.cur=h.bets[p];h.acted.fill(false);}h.acted[p]=true;log(s,`${nm(s,p)} ${s.stack[p]===0?'foi ALL-IN com':'aumentou para'} ${h.bets[p]}.`);}
- else throw Error('Ação inválida');
- const live=h.folded.map((f,i)=>f?-1:i).filter(i=>i>=0);if(live.length===1)return award(s,live[0]);
- if(!roundDone(s)){h.turn=nextFrom(s,p,q=>!h.folded[q]&&!h.allin[q]);return;}advance(s);}
-function preflop(h){const [a,b]=h.slice().sort((x,y)=>y.r-x.r);let v=(a.r+b.r)/24*.55;if(a.r===b.r)v=.5+a.r/12*.45;if(a.s===b.s)v+=.06;if(a.r-b.r===1)v+=.05;if(a.r>=10&&b.r>=10)v+=.1;return Math.min(1,v);}
-module.exports={title:'Pôquer Texas Hold\'em',min:2,max:10,best,eval5,
- create(n,names){if(!Number.isInteger(n)||n<2||n>10)throw Error('2 a 10 jogadores');const s={n,stack:Array(n).fill(1000),sb:10,bb:20,button:-1,handNo:0,phase:'bet',h:null,result:null,winner:null,log:[],names:names||null,sbp:-1,bbp:-1};startHand(s);return s;},
- setNames(s,names){s.names=names;},
- turn:s=>s.phase==='bet'?s.h.turn:null,over:s=>s.winner!==null,
- view(s,p){const h=s.h;const shown=s.result?s.result.shown:[];const hole=h.hole.map((c,i)=>i===p||shown.includes(i)?c:(c?[null,null]:null));const vis=[0,3,4,5][Math.min(h.street,3)];const comm=s.phase==='show'&&s.result&&!s.result.uncontested?h.community:h.community.slice(0,vis);
-  const mine=h.hole[p]&&comm.length>=3?handName(best([...h.hole[p],...comm])):null;const need=h.cur-h.bets[p];
-  return {n:s.n,you:p,stack:s.stack,bets:h.bets,folded:h.folded,allin:h.allin,cur:h.cur,minRaise:h.minRaise,pot:s.phase==='bet'?h.contrib.reduce((a,b)=>a+b,0):0,community:comm,hole,street:h.street,turn:s.phase==='bet'?h.turn:null,button:s.button,sb:s.sbp,bb:s.bbp,toCall:Math.max(0,need),minTo:h.cur+h.minRaise,maxTo:h.bets[p]+s.stack[p],phase:s.phase,result:s.result,winner:s.winner,handNo:s.handNo,log:s.log.slice(-10),myHand:mine,blinds:[s.sb,s.bb],inHand:h.hole.map(x=>!!x)};},
- actions:{fold:(s,p)=>act(s,p,'fold'),check:(s,p)=>act(s,p,'check'),call:(s,p)=>act(s,p,'call'),raise:(s,p,[to])=>act(s,p,'raise',to),allin:(s,p)=>act(s,p,'allin'),
-  next(s){if(s.phase!=='show')throw Error('A mão ainda não terminou');if(s.winner!==null)throw Error('Fim de jogo: use Nova partida');startHand(s);},
-  rematch(s){if(s.winner===null)throw Error('A partida ainda não terminou');s.stack=Array(s.n).fill(1000);s.winner=null;s.button=-1;s.handNo=0;startHand(s);}},
- bot(s,p){if(s.phase!=='bet'||s.h.turn!==p)return null;const h=s.h,need=Math.max(0,h.cur-h.bets[p]),pot=h.contrib.reduce((a,b)=>a+b,0),hole=h.hole[p];let st;if(h.street===0)st=preflop(hole);else{const vis=h.community.slice(0,[0,3,4,5][h.street]);const b=best([...hole,...vis]);st=[.18,.42,.62,.74,.8,.84,.9,.97,1][b.cat];if(b.cat===1){const pr=Math.max(...hole.map(c=>c.r));st+=pr>=10?.08:0;}if(b.cat===0)st+=Math.max(...hole.map(c=>c.r))/80;}st=Math.min(1,st+(Math.random()-.5)*.14);
-  const out=[];const minTo=h.cur+h.minRaise,maxTo=h.bets[p]+s.stack[p];const odds=need/(pot+need||1);
-  const raiseTo=()=>{let t=Math.max(minTo,Math.round((h.cur+pot*(.4+Math.random()*.5))/10)*10);if(t>=maxTo*.6)return ['allin',[]];return ['raise',[Math.min(t,maxTo)]];};
-  if(need===0){if(st>.68&&maxTo>minTo)out.push(raiseTo());else if(st<.25&&Math.random()<.08&&maxTo>minTo)out.push(['raise',[minTo]]);out.push(['check',[]]);}
-  else{if(st>.82&&maxTo>minTo)out.push(raiseTo());if(st>odds+.08||need<=s.bb&&st>.3||need>=s.stack[p]&&st>.62)out.push(['call',[]]);out.push(['fold',[]]);out.push(['call',[]]);}
-  return out;}};
+const{shuffle}=require('./util');
+const RK='23456789TJQKA',SU=['♠','♥','♦','♣'],NAMES=['Carta alta','Par','Dois pares','Trinca','Sequência','Flush','Full house','Quadra','Straight flush'];
+function eval5(cs){const v=cs.map(c=>RK.indexOf(c.r)+2).sort((a,b)=>b-a),fl=cs.every(c=>c.s===cs[0].s),cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+  const g=Object.entries(cnt).map(([k,n])=>[n,+k]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]),u=[...new Set(v)];let st=0;
+  if(u.length===5){if(u[0]-u[4]===4)st=u[0];else if(u.join()==='14,5,4,3,2')st=5}
+  if(st&&fl)return[8,st];if(g[0][0]===4)return[7,g[0][1],g[1][1]];if(g[0][0]===3&&g[1][0]===2)return[6,g[0][1],g[1][1]];
+  if(fl)return[5,...v];if(st)return[4,st];if(g[0][0]===3)return[3,...g.map(x=>x[1])];
+  if(g[0][0]===2&&g[1][0]===2)return[2,g[0][1],g[1][1],g[2][1]];if(g[0][0]===2)return[1,...g.map(x=>x[1])];return[0,...v]}
+const cmp=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0};
+function best(cs){let b=null;const n=cs.length;if(n<5)return null;const rec=(st,ch)=>{if(ch.length===5){const e=eval5(ch);if(!b||cmp(e,b)>0)b=e;return}for(let k=st;k<n;k++)rec(k+1,[...ch,cs[k]])};rec(0,[]);return b}
+const nxt=(s,i)=>{for(let k=1;k<=s.n;k++){const j=((i+k)%s.n+s.n)%s.n;if(s.inHand[j])return j}return i};
+const put=(s,j,a)=>{a=Math.max(0,Math.min(a,s.chips[j]));s.chips[j]-=a;s.bet[j]+=a;s.total[j]+=a};
+const live=s=>[...Array(s.n).keys()].filter(j=>s.inHand[j]&&!s.folded[j]);
+function startHand(s){const alive=s.chips.map(c=>c>0);
+  if(alive.filter(Boolean).length<2){const w=s.chips.findIndex(c=>c>0);s.over=`${s.names[w]} venceu o torneio com ${s.chips[w]} fichas!`;s.phase='over';return}
+  s.handNo++;if(s.handNo>1&&(s.handNo-1)%8===0){s.sb*=2;s.bb*=2}
+  s.inHand=alive;s.folded=Array(s.n).fill(false);s.bet=Array(s.n).fill(0);s.total=Array(s.n).fill(0);s.acted=Array(s.n).fill(false);
+  s.dealer=nxt(s,s.dealer);const d=[];for(const r of RK)for(const x of SU)d.push({r,s:x});shuffle(d);
+  s.hole=alive.map(a=>a?[d.pop(),d.pop()]:null);s.deck=d;s.board=[];s.phase='preflop';s.reveal=[];s.results=null;
+  const heads=alive.filter(Boolean).length===2,sb=heads?s.dealer:nxt(s,s.dealer),bb=nxt(s,sb);
+  put(s,sb,s.sb);put(s,bb,s.bb);s.highest=s.bb;s.minRaise=s.bb;s.sbp=sb;s.bbp=bb;s.cur=bb;
+  s.msg=`Mão #${s.handNo} — blinds ${s.sb}/${s.bb}`;progress(s,true)}
+function nextStreet(s){s.bet.fill(0);s.acted.fill(false);s.highest=0;s.minRaise=s.bb;
+  if(s.phase==='preflop'){s.board.push(s.deck.pop(),s.deck.pop(),s.deck.pop());s.phase='flop'}
+  else if(s.phase==='flop'){s.board.push(s.deck.pop());s.phase='turn'}
+  else if(s.phase==='turn'){s.board.push(s.deck.pop());s.phase='river'}
+  else return finish(s);
+  s.cur=s.dealer;progress(s,true)}
+function progress(s,fresh){const L=live(s);if(L.length===1)return finish(s);
+  const act=L.filter(j=>s.chips[j]>0);const need=j=>!(s.acted[j]&&s.bet[j]===s.highest);
+  if(!act.length||(act.length===1&&s.bet[act[0]]>=s.highest)||act.every(j=>!need(j)))return nextStreet(s);
+  let j=s.cur;for(let k=0;k<s.n;k++){j=(j+1)%s.n;if(act.includes(j)&&need(j)){s.cur=j;return}}}
+function finish(s){const L=live(s),c=s.total;const rk={};if(L.length>1)for(const j of L)rk[j]=best([...s.hole[j],...s.board]);
+  const lv=[...new Set(L.map(j=>c[j]))].sort((a,b)=>a-b);let prev=0;const win=Array(s.n).fill(0);
+  lv.forEach((Lv,li)=>{let pot=0;for(let j=0;j<s.n;j++){pot+=Math.max(0,Math.min(c[j],Lv)-prev);if(li===lv.length-1)pot+=Math.max(0,c[j]-Lv)}
+    const el=L.filter(j=>c[j]>=Lv);let b=null,ws=[];for(const j of el){const r=rk[j]||[0];const d=b?cmp(r,b):1;if(d>0){b=r;ws=[j]}else if(d===0)ws.push(j)}
+    const sh=Math.floor(pot/ws.length);ws.forEach(j=>win[j]+=sh);win[ws[0]]+=pot-sh*ws.length;prev=Lv});
+  win.forEach((w,j)=>s.chips[j]+=w);s.phase='showdown';s.wait=9;s.reveal=L.length>1?L:[];
+  s.results=win.map((w,j)=>w>0?{p:j,won:w,hand:rk[j]?NAMES[rk[j][0]]:null}:null).filter(Boolean);
+  s.msg=s.results.map(r=>`${s.names[r.p]} ganhou ${r.won}${r.hand?' com '+r.hand:''}`).join(' · ');s.bet.fill(0)}
+module.exports={id:'poker',name:"Pôquer Texas Hold'em",min:2,max:10,cat:'Cartas',icon:'♠',desc:'2 a 10 jogadores, 1.000 fichas, blinds sobem a cada 8 mãos. Side pots.',
+eval5,best,NAMES,
+init(n,o,names){const s={n,names,chips:Array(n).fill(1000),dealer:-1,sb:10,bb:20,handNo:0,over:null};startHand(s);return s},
+tick(s){if(s.phase==='showdown'&&!s.over&&--s.wait<=0){startHand(s);return true}},
+view(s,i){const v=JSON.parse(JSON.stringify(s));delete v.deck;v.hole=s.hole.map((h,j)=>h&&(j===i||s.reveal.includes(j))?h:(h?2:null));
+  v.pot=s.total.reduce((a,b)=>a+b,0);v.me=i;if(i>=0&&s.hole[i]&&s.board.length>=3){const b=best([...s.hole[i],...s.board]);v.myHand=NAMES[b[0]]}return v},
+act(s,i,a){if(s.over)return'Fim do torneio';if(s.phase==='showdown')return'Aguarde a próxima mão';if(s.cur!==i)return'Não é sua vez';
+  const toCall=s.highest-s.bet[i];
+  switch(a.t){case'fold':s.folded[i]=true;break;
+    case'check':if(toCall>0)return'Há aposta para pagar';break;
+    case'call':if(toCall<=0)return'Nada a pagar';put(s,i,toCall);break;
+    case'raise':{const max=s.bet[i]+s.chips[i];let to=Math.floor(+a.to||0);if(to>max)to=max;
+      if(to<=s.highest)return'Aumento inválido';if(to<s.highest+s.minRaise&&to<max)return'Aumento mínimo: '+(s.highest+s.minRaise);
+      if(to-s.highest>=s.minRaise)s.minRaise=to-s.highest;put(s,i,to-s.bet[i]);s.highest=to;s.acted.fill(false);break}
+    case'allin':{const to=s.bet[i]+s.chips[i];if(to>s.highest){if(to-s.highest>=s.minRaise){s.minRaise=to-s.highest;s.acted.fill(false)}s.highest=to}put(s,i,s.chips[i]);break}
+    default:return'Ação inválida'}
+  s.acted[i]=true;s.last={p:i,t:a.t};const lbl={fold:'desistiu',check:'passou',call:'pagou',raise:'aumentou para '+s.highest,allin:'foi ALL-IN'};
+  s.msg=`${s.names[i]} ${lbl[a.t]}`;progress(s)},
+bot(s,i){if(s.over||s.phase==='showdown'||s.cur!==i)return null;const toCall=s.highest-s.bet[i],h=s.hole[i];let str;
+  if(!s.board.length){const a=RK.indexOf(h[0].r),b=RK.indexOf(h[1].r);str=(a===b?.55+a/30:Math.max(a,b)/16)+(h[0].s===h[1].s?.05:0)}
+  else str=best([...h,...s.board])[0]/3.5+Math.random()*.15;
+  const r=Math.random(),canRaise=s.bet[i]+s.chips[i]>s.highest+s.minRaise;
+  if(toCall<=0){if(str>.65&&r<.45&&canRaise)return{t:'raise',to:s.highest+s.minRaise+s.bb*(r<.2?2:0)};return{t:'check'}}
+  if(str>.85&&r<.35&&canRaise)return{t:'raise',to:s.highest+s.minRaise*2};
+  if(str>.4||(toCall<=s.bb*2&&r<.75)||(toCall<s.chips[i]*.08&&r<.5))return{t:'call'};return{t:'fold'}}
+};

@@ -1,0 +1,40 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ping Pong · MAISON</title>
+<style>body{margin:0;background:radial-gradient(#1d3a2e,#0b1410);color:#f3dca0;font:15px system-ui;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+a{color:#f3dca0}header{display:flex;gap:10px;align-items:center;padding:10px;flex-wrap:wrap;justify-content:center}canvas{width:min(900px,96vw);border-radius:14px;box-shadow:0 0 0 3px #d8b46a,0 16px 40px #000;touch-action:none}
+select,button{background:#1a2b24;color:#f3dca0;border:1px solid #d8b46a;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}</style></head><body>
+<header><a href="/">← MAISON</a><b style="font-family:Georgia;font-size:20px">🏓 PING PONG</b>
+<select id="md"><option value="cpu1">vs CPU · Fácil</option><option value="cpu2" selected>vs CPU · Médio</option><option value="cpu3">vs CPU · Difícil</option><option value="2p">2 jogadores (mesmo aparelho)</option></select><button id="go">Novo jogo</button><button id="snd">🔊</button></header>
+<canvas id="c" width="900" height="500"></canvas>
+<p style="opacity:.75;text-align:center">Jogador 1: W/S ou arraste no lado esquerdo · Jogador 2: ↑/↓ ou arraste no lado direito · Espaço: saque/pausa · Partida até 11 (2 de vantagem)</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),W=900,H=500,PH=90,PW=12;let snd=true,AC;
+const beep=(f,d=.05)=>{if(!snd)return;try{AC=AC||new AudioContext();const o=AC.createOscillator(),q=AC.createGain();o.frequency.value=f;q.gain.value=.06;q.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(q).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
+document.getElementById('snd').onclick=e=>{snd=!snd;e.target.textContent=snd?'🔊':'🔇'};
+let P,b,score,mode,serve,state,keys={},msg;
+function reset(){mode=document.getElementById('md').value;P=[{y:H/2-PH/2},{y:H/2-PH/2}];score=[0,0];serve=0;state='serve';msg='Espaço ou toque para sacar';ballTo(serve)}
+function ballTo(s){b={x:s?W-60:60,y:H/2,vx:0,vy:0,r:8}}
+function launch(){const dir=serve?-1:1;b.vx=dir*360;b.vy=(Math.random()-.5)*300;state='play';msg=''}
+document.getElementById('go').onclick=reset;reset();
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(state==='serve')launch();else if(state==='play')state='pause';else if(state==='pause')state='play';else if(state==='end')reset()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+c.addEventListener('pointerdown',e=>{if(state==='serve')launch();else if(state==='end')reset();drag(e)});c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType!=='mouse')drag(e)});
+function drag(e){const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;const k=x<W/2?0:1;if(k===1&&mode!=='2p')return;P[k].y=Math.max(0,Math.min(H-PH,y-PH/2))}
+function step(dt){if(state!=='play'){if(state==='serve')b.y=P[serve].y+PH/2;return}
+  const sp=420*dt;if(keys.KeyW)P[0].y-=sp;if(keys.KeyS)P[0].y+=sp;
+  if(mode==='2p'){if(keys.ArrowUp)P[1].y-=sp;if(keys.ArrowDown)P[1].y+=sp}
+  else{const lv={cpu1:[170,60],cpu2:[290,30],cpu3:[430,8]}[mode];const target=b.vx>0?b.y+(Math.random()-.5)*lv[1]:H/2;const d=target-(P[1].y+PH/2);P[1].y+=Math.max(-lv[0]*dt,Math.min(lv[0]*dt,d))}
+  P.forEach(p=>p.y=Math.max(0,Math.min(H-PH,p.y)));
+  b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<b.r||b.y>H-b.r){b.vy*=-1;b.y=Math.max(b.r,Math.min(H-b.r,b.y));beep(300)}
+  for(const k of[0,1]){const px=k?W-30-PW:30,p=P[k];if(b.x+b.r>px&&b.x-b.r<px+PW&&b.y>p.y-b.r&&b.y<p.y+PH+b.r&&(k?b.vx>0:b.vx<0)){
+    const off=(b.y-(p.y+PH/2))/(PH/2),s=Math.min(1100,Math.hypot(b.vx,b.vy)*1.06),a=off*1.0;b.vx=(k?-1:1)*s*Math.cos(a);b.vy=s*Math.sin(a);b.x=k?px-b.r:px+PW+b.r;beep(k?520:620)}}
+  if(b.x<-20||b.x>W+20){const w=b.x<0?1:0;score[w]++;beep(180,.25);serve=1-w;
+    if(Math.max(...score)>=11&&Math.abs(score[0]-score[1])>=2){state='end';msg=(w?mode==='2p'?'Jogador 2':'CPU':'Jogador 1')+' venceu! Espaço/toque para jogar de novo'}else{state='serve';msg='Ponto! Espaço/toque para sacar';ballTo(serve);if(serve===1&&mode!=='2p')setTimeout(()=>state==='serve'&&launch(),900)}}}
+function draw(){const t=g.createLinearGradient(0,0,0,H);t.addColorStop(0,'#14507f');t.addColorStop(1,'#0c3657');g.fillStyle=t;g.fillRect(0,0,W,H);
+  g.strokeStyle='#fff';g.lineWidth=4;g.strokeRect(6,6,W-12,H-12);g.lineWidth=2;g.beginPath();g.moveTo(6,H/2);g.lineTo(W-6,H/2);g.stroke();
+  g.fillStyle='#ffffffcc';for(let y=0;y<H;y+=24)g.fillRect(W/2-2,y,4,14);
+  g.font='bold 64px Georgia';g.textAlign='center';g.fillStyle='#ffffff55';g.fillText(score[0],W/2-90,80);g.fillText(score[1],W/2+90,80);
+  [['#e74c3c',30],['#f1c40f',W-30-PW]].forEach(([col,x],k)=>{g.fillStyle=col;g.beginPath();g.roundRect(x,P[k].y,PW,PH,6);g.fill()});
+  g.fillStyle='#fffbe6';g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.fill();
+  if(msg||state==='pause'){g.fillStyle='#000a';g.fillRect(W/2-260,H/2-30,520,56);g.fillStyle='#f3dca0';g.font='20px Georgia';g.fillText(state==='pause'?'PAUSA':msg,W/2,H/2+6)}}
+let lt=performance.now();(function loop(t){const dt=Math.min(.03,(t-lt)/1000);lt=t;step(dt);draw();requestAnimationFrame(loop)})(lt);
+</script></body></html>

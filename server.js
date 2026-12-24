@@ -1,36 +1,96 @@
-'use strict';
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {games,META}=require('./games');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const GAMES=require('./games');
+const PORT=process.env.PORT||3000,PUB=path.join(__dirname,'public');
 const rooms=new Map();
-const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika','Léo'];
-const newCode=()=>{let c;do{c=Array.from({length:5},()=>ALPH[crypto.randomInt(ALPH.length)]).join('');}while(rooms.has(c));return c;};
-const clean=n=>String(n||'').replace(/[<>&"']/g,'').trim().slice(0,20)||'Jogador';
-const names=r=>r.seats.map(s=>s?s.name:null);
-function maybeStart(r){const g=games[r.game];if(!r.state&&r.seats.every(Boolean)){r.state=g.create(r.n,names(r));if(g.setNames)g.setNames(r.state,names(r));r.version++;}}
-function getRoom(code){const r=rooms.get(String(code||'').toUpperCase());if(!r)throw Error('Sala não encontrada (pode ter expirado)');r.touched=Date.now();const g=games[r.game];if(r.state&&g.tick&&g.tick(r.state))r.version++;return r;}
-function seatOf(r,token){const i=r.seats.findIndex(s=>s&&s.token&&s.token===token);if(i<0||!token)throw Error('Credencial inválida: entre novamente na sala');return i;}
-function create({game,players,bots,name}){const g=games[game];if(!g)throw Error('Jogo indisponível');if(rooms.size>=400)throw Error('Servidor cheio: tente novamente em instantes');const n=g.min===g.max?g.min:Number(players);if(!Number.isInteger(n)||n<g.min||n>g.max)throw Error(`${g.title}: de ${g.min} a ${g.max} jogadores`);const sizes=META[game].sizes;if(sizes&&!sizes.includes(n))throw Error(`${g.title}: use ${sizes.join(' ou ')} jogadores`);
- const nb=Math.max(0,Number(bots)||0);if(nb>0&&typeof g.bot!=='function')throw Error(`${g.title} ainda não tem jogadores virtuais`);if(nb>n-1)throw Error('Deixe ao menos o seu lugar para humanos');
- const code=newCode(),token=crypto.randomBytes(18).toString('hex');const r={code,game,n,seats:Array(n).fill(null),state:null,version:0,touched:Date.now()};r.seats[0]={name:clean(name),token};for(let i=1;i<=nb;i++)r.seats[i]={name:BOTNAMES[(i-1)%BOTNAMES.length],bot:true};rooms.set(code,r);maybeStart(r);return {code,token,player:0};}
-function join({code,name}){const r=getRoom(code),i=r.seats.findIndex(s=>!s);if(i<0)throw Error('Sala cheia');const token=crypto.randomBytes(18).toString('hex');r.seats[i]={name:clean(name),token};r.version++;maybeStart(r);return {code:r.code,token,player:i};}
-function fillBots({code,token}){const r=getRoom(code),p=seatOf(r,token),g=games[r.game];if(p!==0)throw Error('Apenas o anfitrião adiciona jogadores virtuais');if(typeof g.bot!=='function')throw Error(`${g.title} ainda não tem jogadores virtuais`);if(r.state)throw Error('A partida já começou');let k=0;for(let i=0;i<r.n;i++)if(!r.seats[i]){r.seats[i]={name:BOTNAMES[k++%BOTNAMES.length],bot:true};}r.version++;maybeStart(r);return {ok:true};}
-function view({code,token,since,epoch}){const r=getRoom(code),p=seatOf(r,token),g=games[r.game];const base={code:r.code,game:r.game,title:g.title,you:p,n:r.n,players:r.seats.map(s=>s?{name:s.name,bot:!!s.bot}:null),ready:!!r.state,version:r.version,canBots:p===0&&!r.state&&typeof g.bot==='function',host:p===0};if(!r.state)return base;return {...base,turn:g.turn(r.state),state:g.view(r.state,p,{since:Number(since),epoch:Number(epoch)})};}
-function act({code,token,action,args}){const r=getRoom(code),p=seatOf(r,token),g=games[r.game];if(!r.state)throw Error('Aguardando todos os jogadores entrarem');const fn=Object.prototype.hasOwnProperty.call(g.actions,action)&&g.actions[action];if(!fn)throw Error('Ação inválida');if(args!==undefined&&(!Array.isArray(args)||args.length>5))throw Error('Parâmetros inválidos');const draft=structuredClone(r.state);const result=fn(draft,p,args||[]);r.state=draft;r.version++;return {result:result===undefined?null:result};}
-function botStep(r){const g=games[r.game];if(!r.state||typeof g.bot!=='function')return;for(let p=0;p<r.n;p++){if(!r.seats[p]||!r.seats[p].bot)continue;let cands;try{cands=g.bot(r.state,p);}catch(e){continue;}if(!cands||!cands.length)continue;for(const [a,args] of cands){try{const d=structuredClone(r.state);g.actions[a](d,p,(args||[]).map(x=>x===undefined?null:x));r.state=d;r.version++;return;}catch(e){}}}}
-setInterval(()=>{const now=Date.now();for(const [c,r] of rooms){if(now-r.touched>6*3600e3){rooms.delete(c);continue;}try{const g=games[r.game];if(r.state&&g.tick&&g.tick(r.state))r.version++;botStep(r);}catch(e){console.error('tick',c,e.message);}}},Number(process.env.MAISON_BOT_MS)||650).unref();
-const json=(res,status,obj)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
-const routes={'/api/create':create,'/api/join':join,'/api/state':view,'/api/action':act,'/api/bots':fillBots,'/api/version':b=>{const r=getRoom(b.code);seatOf(r,b.token);return {version:r.version,ready:!!r.state};}};
-const STATIC=/^\/(index\.html|bruxas\.html|style\.css|core\.js|g-[a-z]+\.js)$/;const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
-function serve(res,url){const f=url==='/'?'/index.html':url;if(!STATIC.test(f)){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado');}const full=path.join(__dirname,f.slice(1));const body=fs.readFileSync(full);res.writeHead(200,{'Content-Type':MIME[path.extname(full)],'Cache-Control':'no-cache'});res.end(body);}
-function server(){return http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');try{
- if(req.method==='GET'&&url.pathname==='/favicon.ico'){res.writeHead(204);return res.end();}
- if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,rooms:rooms.size,games:Object.keys(META).length});
- if(req.method==='GET'&&url.pathname==='/api/games')return json(res,200,Object.values(META));
- if(req.method==='GET')return serve(res,url.pathname);
- const fn=routes[url.pathname];if(req.method!=='POST'||!fn)return json(res,404,{error:'Rota inexistente'});
- let raw='';for await(const part of req){raw+=part;if(raw.length>32768)throw Error('Requisição muito grande');}
- let body;try{body=JSON.parse(raw||'{}');}catch{throw Error('JSON inválido');}return json(res,200,fn(body));
- }catch(e){if(res.headersSent)return res.end();return json(res,400,{error:e.message||'Erro'});}});}
-if(require.main===module){const port=Number(process.env.PORT)||3000;server().listen(port,'0.0.0.0',()=>console.log('MAISON na porta '+port));}
-module.exports={server,rooms,botStep};
+const MIME={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.webp':'image/webp'};
+const BOTS=['Ana','Beto','Caio','Duda','Enzo','Fê','Gabi','Hugo','Iara','Juca'];
+function newCode(){let c;do{c=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('')}while(rooms.has(c));return c}
+const newId=()=>crypto.randomBytes(9).toString('hex');
+const clean=(s,n=16)=>String(s||'').replace(/[<>&"']/g,'').trim().slice(0,n)||'Jogador';
+function json(res,code,o){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o))}
+function readBody(req){return new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.length>2e5)req.destroy()});req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})})}
+function info(room,pid){
+  const G=GAMES[room.game],idx=room.players.findIndex(p=>p.id===pid);
+  let view=null;if(room.state){try{view=G.view(room.state,idx)}catch(e){console.error(e);view={error:String(e)}}}
+  return{code:room.code,game:room.game,gameName:G.name,min:G.min,max:G.max,counts:G.counts||null,v:room.v,you:idx,host:room.host===pid,started:!!room.state,
+    players:room.players.map(p=>({name:p.name,bot:!!p.bot,online:!!p.bot||Date.now()-p.seen<9000})),view};
+}
+function startGame(room){const G=GAMES[room.game];room.state=G.init(room.players.length,room.opts||{},room.players.map(p=>p.name));room.v++}
+async function api(req,res,url){
+  const route=url.pathname.slice(5);
+  if(req.method==='GET'&&route==='games')return json(res,200,Object.values(GAMES).map(g=>({id:g.id,name:g.name,min:g.min,max:g.max,cat:g.cat,icon:g.icon,desc:g.desc,counts:g.counts||null})));
+  if(req.method==='GET'&&route==='state'){
+    const room=rooms.get(String(url.searchParams.get('code')||'').toUpperCase());if(!room)return json(res,404,{error:'Sala não encontrada'});
+    const pid=url.searchParams.get('pid');const p=room.players.find(x=>x.id===pid);if(p)p.seen=Date.now();room.touched=Date.now();
+    return json(res,200,info(room,pid));
+  }
+  if(req.method!=='POST')return json(res,405,{error:'Método inválido'});
+  const b=await readBody(req);
+  if(route==='create'){
+    const G=GAMES[b.game];if(!G)return json(res,400,{error:'Jogo inválido'});
+    const code=newCode(),pid=newId();
+    rooms.set(code,{code,game:b.game,host:pid,players:[{id:pid,name:clean(b.name),seen:Date.now()}],state:null,v:1,opts:b.opts||{},touched:Date.now()});
+    return json(res,200,{code,pid});
+  }
+  const room=rooms.get(String(b.code||'').toUpperCase());if(!room)return json(res,404,{error:'Sala não encontrada. Confira o código.'});
+  room.touched=Date.now();const G=GAMES[room.game];
+  const me=room.players.findIndex(p=>p.id===b.pid),isHost=room.host===b.pid;
+  if(route==='join'){
+    if(me>=0)return json(res,200,{code:room.code,pid:b.pid});
+    if(room.state)return json(res,400,{error:'A partida já começou. Peça ao anfitrião para voltar à sala.'});
+    if(room.players.length>=G.max)return json(res,400,{error:'Sala cheia'});
+    const pid=newId();room.players.push({id:pid,name:clean(b.name),seen:Date.now()});room.v++;return json(res,200,{code:room.code,pid});
+  }
+  if(route==='bot'){
+    if(!isHost)return json(res,403,{error:'Só o anfitrião adiciona bots'});if(room.state)return json(res,400,{error:'Partida em andamento'});
+    if(room.players.length>=G.max)return json(res,400,{error:'Sala cheia'});
+    const used=new Set(room.players.map(p=>p.name));const nm=BOTS.find(n=>!used.has('🤖 '+n))||'Bot';
+    room.players.push({id:newId(),name:'🤖 '+nm,bot:true});room.v++;return json(res,200,{ok:1});
+  }
+  if(route==='kick'){
+    if(!isHost)return json(res,403,{error:'Só o anfitrião'});if(room.state)return json(res,400,{error:'Partida em andamento'});
+    const k=b.idx|0;if(k<=0||k>=room.players.length)return json(res,400,{error:'Jogador inválido'});room.players.splice(k,1);room.v++;return json(res,200,{ok:1});
+  }
+  if(route==='leave'){if(me>0&&!room.state){room.players.splice(me,1);room.v++}return json(res,200,{ok:1})}
+  if(route==='start'||route==='rematch'){
+    if(!isHost)return json(res,403,{error:'Só o anfitrião inicia'});
+    const n=room.players.length;if(n<G.min)return json(res,400,{error:`Mínimo de ${G.min} jogadores (adicione bots)`});
+    if(G.counts&&!G.counts.includes(n))return json(res,400,{error:`Este jogo aceita ${G.counts.join(' ou ')} jogadores`});
+    startGame(room);return json(res,200,{ok:1});
+  }
+  if(route==='lobby'){if(!isHost)return json(res,403,{error:'Só o anfitrião'});room.state=null;room.v++;return json(res,200,{ok:1})}
+  if(route==='act'){
+    if(me<0)return json(res,403,{error:'Você não está nesta sala'});if(!room.state)return json(res,400,{error:'A partida não começou'});
+    if(room.state.busyUntil&&Date.now()<room.state.busyUntil)return json(res,400,{error:'Aguarde a jogada terminar'});
+    let err;try{err=G.act(room.state,me,b.a||{})}catch(e){console.error(e);err='Erro interno: '+e.message}
+    if(err)return json(res,400,{error:err});room.v++;return json(res,200,{ok:1});
+  }
+  json(res,404,{error:'Rota inválida'});
+}
+const server=http.createServer(async(req,res)=>{
+  try{
+    const url=new URL(req.url,'http://x');
+    if(url.pathname.startsWith('/api/'))return await api(req,res,url);
+    if(url.pathname==='/favicon.ico'){res.writeHead(204);return res.end()}
+    if(url.pathname==='/health')return json(res,200,{ok:true,rooms:rooms.size});
+    let p=decodeURIComponent(url.pathname);if(p==='/')p='/index.html';
+    const f=path.normalize(path.join(PUB,p));if(!f.startsWith(PUB))return json(res,403,{error:'Proibido'});
+    fs.readFile(f,(e,d)=>{if(e){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado')}
+      res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(d)});
+  }catch(e){console.error(e);json(res,500,{error:'Erro interno'})}
+});
+// motor de bots e temporizadores
+setInterval(()=>{const now=Date.now();
+  for(const r of rooms.values()){
+    if(now-r.touched>4*3600e3){rooms.delete(r.code);continue}
+    if(!r.state)continue;const G=GAMES[r.game],s=r.state;
+    if(G.tick){try{if(G.tick(s))r.v++}catch(e){console.error(e)}}
+    if(s.over||(s.busyUntil&&now<s.busyUntil))continue;
+    r.bw=(r.bw||0)+1;if(r.bw<2)continue;
+    for(let i=0;i<r.players.length;i++){if(!r.players[i].bot)continue;
+      let a=null;try{a=G.bot(s,i)}catch(e){console.error(e)}
+      if(a){let err;try{err=G.act(s,i,a)}catch(e){err=e.message}
+        if(!err){r.v++;r.bw=0;break}else console.warn('bot',r.game,err)}}
+  }},500);
+if(require.main===module)server.listen(PORT,()=>console.log('MAISON rodando na porta '+PORT));
+module.exports={server,rooms};

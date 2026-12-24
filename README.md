@@ -1,33 +1,30 @@
-# MAISON · Private Game Club
+# MAISON · Clube privado de jogos
 
-16 jogos multiplayer em salas privadas + o caça-níquel **Noite das Bruxas** (individual, 1.000 fichas virtuais, sem dinheiro real).
+Servidor Node.js **sem dependências externas**. Salas privadas com código de convite, jogo entre aparelhos e bots para completar as vagas.
 
-## Jogos
-- **Cartas:** Truco Paulista, Pôquer Texas Hold'em, UNO, Buraco
-- **Tabuleiro:** Xadrez, Damas, Ludo, Tycoon, Dominó, Jogo da Velha
-- **Estratégia:** Batalha Naval, Detetive
-- **Festa:** Stop, Bingo, Desenhe e Adivinhe
-- **Esporte:** Sinuca 8-Ball
-- **Cassino (individual):** Noite das Bruxas → `/bruxas.html`
+## Jogos online, com salas e bots (19)
+| Mesa de cartas | Tabuleiros | Salão |
+|---|---|---|
+| Truco Paulista (2 ou 4; duplas 1+3 × 2+4) | Xadrez (regras completas) | **Sinuca (2 a 10 jogadores)** |
+| Pôquer Texas Hold'em (2–10) | Damas (regra brasileira) | Stop/Adedonha (2–10) |
+| UNO (2–10) | Batalha Naval (10×10, 7 navios) | Bingo (1–10) |
+| 21/Blackjack (1–7) | Dominó (2–4) | Memória (2–6) |
+| | Ludo (2–4) | **Forca (2–8)** — novo |
+| | Magnata (2–6) | **General (2–6)** — novo |
+| | Reversi · Jogo da Velha · **Lig 4** — novo | |
 
-Todos os jogos multiplayer (exceto Desenhe e Adivinhe) aceitam jogadores virtuais para completar a mesa.
+Sinuca: com 2 jogadores, Bola 8 (lisas × listradas); de 3 a 10, Bola da Vez (sempre a menor bola, pontos = número da bola, falta desconta).
 
-## Rodar localmente
-Requer Node.js 18 ou superior. Não há dependências para instalar.
+## Arcade (no próprio aparelho)
+Pinball Meia-Noite · Ping Pong (CPU em 3 níveis ou 2 jogadores) · Cobrinha · Noite das Bruxas (caça-níquel com som, créditos fictícios).
+
+## Publicar no GitHub + Render
+1. Substitua **todo** o conteúdo do repositório pelos arquivos deste ZIP (mantenha `package.json` e `render.yaml` na raiz).
+2. No Render: Build `npm install` · Start `node server.js` (o `render.yaml` já define isso).
+
+## Rodar e testar localmente
 ```
-node server.js
+node server.js        # http://localhost:3000
+npm test              # simula partidas com bots em todos os jogos + teste HTTP entre 2 aparelhos
 ```
-Abra http://localhost:3000
-
-## Testes
-```
-node test.js
-```
-Simula partidas com jogadores virtuais em todos os jogos e testa a API HTTP.
-
-## Publicar no Render
-1. Envie **o conteúdo desta pasta** para a raiz do repositório no GitHub (o `package.json` precisa ficar na raiz).
-2. No Render: New → Web Service → selecione o repositório.
-3. Build command: `echo ok` · Start command: `node server.js` (ou use o `render.yaml`).
-
-Observações: as salas ficam em memória (reiniciar o servidor apaga as salas). No plano gratuito do Render o serviço "dorme" após inatividade e leva alguns segundos para acordar. As fichas do caça-níquel ficam salvas no navegador de cada pessoa.
+Observação: as salas ficam na memória do servidor. No plano gratuito do Render, o servidor dorme sem uso e as salas abertas são perdidas.

@@ -1,8 +1,7 @@
 services:
   - type: web
     name: maison-game-club
-    runtime: node
+    env: node
     plan: free
-    buildCommand: echo "sem dependencias"
+    buildCommand: npm install
     startCommand: node server.js
-    healthCheckPath: /health

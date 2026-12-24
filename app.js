@@ -1,22 +1,72 @@
-'use strict';
-const games={naval:'⚓ Batalha Naval',velha:'✕ Jogo da Velha',truco:'🃏 Truco',poker:'♠ Pôquer',uno:'🌈 UNO',domino:'▣ Dominó',xadrez:'♟ Xadrez',dama:'⛀ Damas'},$=id=>document.getElementById(id);let chosen='naval',room='',token='',data=null,busy=false,side='right',selected=null;
-function el(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
-function btn(text,fn,cls=''){let b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b}
-function msg(s){$('message').textContent=s}
-for(let g in games){let b=btn(games[g],()=>{if(room)return;chosen=g;$('title').textContent=games[g].slice(2);document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.game===g))});b.dataset.game=g;$('nav').append(b)}$('nav').firstChild.classList.add('active');
-async function api(a){if(busy)return;busy=true;try{let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...a,room,token})});let j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Falha');if(j.token)token=j.token;room=j.code;data=j;render()}catch(e){msg(e.message)}finally{busy=false}}
-$('create').onclick=()=>api({action:'create',game:chosen,name:$('name').value});$('join').onclick=()=>{room=$('code').value.toUpperCase().trim();api({action:'join',name:$('name').value})};$('leave').onclick=()=>{room='';token='';data=null;$('room').hidden=true;$('lobby').hidden=false};$('copy').onclick=()=>navigator.clipboard?.writeText(location.origin+'/?room='+room).then(()=>msg('Convite copiado')).catch(()=>msg('Código: '+room));let q=new URLSearchParams(location.search);if(q.has('room'))$('code').value=q.get('room');
-setInterval(async()=>{if(!room||busy)return;try{let r=await fetch('/api/state?room='+encodeURIComponent(room)+'&token='+encodeURIComponent(token));if(r.ok){data=await r.json();render()}}catch(e){}},1500);
-const play=a=>api({action:'play',...a});
-function grid(n,cls){let x=el('div','grid '+cls);for(let i=0;i<n;i++)x.append(el('button','cell'));return x}
-function render(){if(!data)return;$('lobby').hidden=true;$('room').hidden=false;$('roomcode').textContent='SALA '+room+' • '+games[data.game];$('players').replaceChildren();data.players.forEach((name,i)=>$('players').append(el('span','seat'+(data.state?.turn===i?' turn':''),name+(i===data.you?' (você)':''))));let s=data.state;$('status').textContent=!s?'Aguardando jogadores':s.winner!==null?'Partida encerrada':s.turn===data.you?'Sua vez':'Vez de '+data.players[s.turn];$('game').replaceChildren();$('controls').replaceChildren();if(data.game==='truco')duplas(s);if(!s){$('game').append(el('p','label',data.players.length+' jogadores na sala'));if(data.you===0)$('controls').append(btn('Iniciar partida',()=>api({action:'start'}),'gold'));return}if(data.game==='naval')naval(s);else if(data.game==='velha')velha(s);else if(data.game==='truco')truco(s);else if(data.game==='poker')poker(s);else if(data.game==='uno')uno(s);else if(data.game==='domino')domino(s);else board(s)}
-function naval(s){let wrap=el('div','boards'),left=el('section'),right=el('section');left.append(el('h3','boardtitle','Sua frota • disparos recebidos'));right.append(el('h3','boardtitle','Radar adversário • seus disparos'));let a=grid(100,'ten'),b=grid(100,'ten');(s.fleets[data.you]||[]).forEach(ship=>ship.cells.forEach((i,k)=>{let c=a.children[i];c.classList.add('ship');c.append(el('span','ship-piece '+(ship.horizontal?'h':'v')+' '+(k===0?'bow':k===ship.cells.length-1?'stern':'mid')))}));let incoming=s.incomingShots||[];incoming.forEach((x,k)=>{let c=a.children[x.cell];c.classList.add(x.hit?'hit':'miss');if(k===incoming.length-1)c.classList.add('last-enemy-shot');c.append(el('span','mark',x.hit?'✹':'•'));c.setAttribute('aria-label',x.hit?'Acerto do adversário':'Erro do adversário')});let shots=s.shots[data.you]||[];for(let i=0;i<100;i++){let x=shots.find(y=>y.cell===i),c=b.children[i];if(x){c.classList.add(x.hit?'hit':'miss');c.textContent=x.hit?'✹':'•'}c.disabled=!!x||s.turn!==data.you||s.winner!==null;c.onclick=()=>play({cell:i});c.setAttribute('aria-label','Disparar na linha '+(Math.floor(i/10)+1)+' coluna '+(i%10+1))}left.append(a);right.append(b);wrap.append(left,right);$('game').append(wrap);$('game').append(el('p','label',`Adversário disparou ${incoming.length} vez(es). Acertos: ${incoming.filter(x=>x.hit).length}. Último disparo destacado em dourado.`))}
-function velha(s){let b=grid(9,'three');s.board.forEach((v,i)=>{let c=b.children[i];c.textContent=v;c.disabled=!!v||s.turn!==data.you;c.onclick=()=>play({cell:i})});$('game').append(b)}
-function duplas(s){let box=el('div','teams-panel');box.append(el('h3','','Equipes do Truco'));let row=el('div','teams-row'),groups=data.players.length===4?[[0,2],[1,3]]:[[0],[1]];groups.forEach((g,i)=>{let card=el('div','team-card team-'+i+(g.includes(data.you)?' mine':''));card.append(el('h4','',(data.players.length===4?'DUPLA ':'JOGADOR ')+(i?'B':'A')+(g.includes(data.you)?' • SUA EQUIPE':'')));g.forEach(p=>card.append(el('div','team-person',data.players[p]||'Aguardando jogador'+(p===data.you?' (você)':''))));if(s?.score)card.append(el('div','team-points',String(s.score[i]||0)+' pontos'));row.append(card)});box.append(row);$('game').append(box)}
-function card(c,fn,cls=''){return btn(c?c.r+c.s:'🂠',fn,'card '+cls+(c&&['♥','♦'].includes(c.s)?' red':''))}
-function truco(s){let meta=el('div','meta');meta.append(el('span','chip','Vira: '+s.vira.r+s.vira.s),el('span','chip','Mão: '+s.value+' ponto(s)'));$('game').append(meta,el('p','label','Cartas jogadas'));let table=el('div','tablecards');(s.table.length?s.table:s.last).forEach(x=>table.append(card(x.card,()=>{})));$('game').append(table,el('p','label','Sua mão'));let hand=el('div','hand');(s.hands[data.you]||[]).forEach((c,i)=>{let b=card(c,()=>play({card:i}));b.disabled=s.turn!==data.you||!!s.request;hand.append(b)});$('game').append(hand);if(s.request){$('controls').append(el('span','chip','Pedido de '+s.request.to+' pontos'));if(s.request.by!==data.you)$('controls').append(btn('Aceitar',()=>play({type:'answer',answer:'accept'})),btn('Correr',()=>play({type:'answer',answer:'run'})))}else if(s.turn===data.you&&s.value<12)$('controls').append(btn(({1:'Truco!',3:'Seis!',6:'Nove!',9:'Doze!'})[s.value],()=>play({type:'raise'}),'gold'))}
-function poker(s){$('game').append(el('p','chip','Pote: '+s.pot+' • Suas fichas: '+s.chips[data.you]));let table=el('div','tablecards');s.community.forEach(c=>table.append(card(c,()=>{})));$('game').append(table);let hand=el('div','hand');(s.hands[data.you]||[]).forEach(c=>hand.append(card(c,()=>{})));$('game').append(hand);if(s.turn===data.you)$('controls').append(btn('Mesa',()=>play({type:'check'})),btn('Apostar 20',()=>play({type:'bet',amount:20})),btn('Desistir',()=>play({type:'fold'})))}
-function uno(s){$('game').append(el('p','label','Carta atual • '+s.top.color));let table=el('div','tablecards');table.append(btn(s.top.value,()=>{},'card uno '+s.top.color));$('game').append(table);let hand=el('div','hand');(s.hands[data.you]||[]).forEach((c,i)=>{let b=btn(c.value,()=>play({card:i,color:c.color==='wild'?prompt('Cor: red, blue, green ou yellow','red'):'red'}),'card uno '+c.color);b.disabled=s.turn!==data.you;hand.append(b)});$('game').append(hand);$('controls').append(btn('Comprar',()=>play({type:'draw'})))}
-function tile(t,fn){let b=btn('',fn,'domino');b.append(el('span','',String(t[0])),el('i'),el('span','',String(t[1])));return b}
-function domino(s){$('game').append(el('p','label','Corrente de peças'));let chain=el('div','chain');s.chain.forEach(t=>chain.append(tile(t,()=>{})));$('game').append(chain,el('p','label','Suas peças'));let hand=el('div','hand');(s.hands[data.you]||[]).forEach((t,i)=>{let b=tile(t,()=>play({card:i,side}));b.disabled=s.turn!==data.you;hand.append(b)});$('game').append(hand);$('controls').append(btn('Esquerda',()=>{side='left';msg('Extremidade esquerda')}),btn('Direita',()=>{side='right';msg('Extremidade direita')}),btn('Comprar',()=>play({type:'draw'})))}
-function board(s){let b=grid(64,'eight'),map={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟',w:'⛀',b:'⛂'};s.board.forEach((v,i)=>{let c=b.children[i];c.classList.add((Math.floor(i/8)+i%8)%2?'dark':'light');c.textContent=map[v]||'';c.onclick=()=>{if(selected===null){selected=i;c.classList.add('selected')}else{let from=selected;selected=null;play({from,to:i})}}});$('game').append(b)}
+const $=(s,e=document)=>e.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J=o=>esc(JSON.stringify(o));
+const UI={};
+const ARCADE=[{href:'/pinball.html',icon:'🌙',name:'Pinball Meia-Noite',d:'Flippers, bumpers, multiplicador e recorde local.',pl:'1 jogador'},
+{href:'/pingpong.html',icon:'🏓',name:'Ping Pong',d:'Contra a CPU (3 níveis) ou 2 jogadores no mesmo aparelho.',pl:'1–2 jogadores'},
+{href:'/cobrinha.html',icon:'🐍',name:'Cobrinha',d:'Fruta dourada, obstáculos e velocidade crescente.',pl:'1 jogador'},
+{href:'/bruxas.html',icon:'🎃',name:'Noite das Bruxas',d:'Caça-níquel 5×3 com 10 linhas, coringa, giros grátis e som.',pl:'1 jogador'}];
+const NEW=new Set(['lig4','forca','general']);
+const S={code:null,pid:null,info:null,v:-1,started:null,timer:null,games:[]};
+async function api(p,b){let r;try{r=await fetch('/api/'+p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{cache:'no-store'})}catch{throw new Error('Sem conexão com o servidor')}
+  const j=await r.json().catch(()=>({error:'Resposta inválida'}));if(!r.ok)throw new Error(j.error||'Erro');return j}
+let tt;function toast(m,ok){const t=$('#toast');t.textContent=m;t.className='show'+(ok?' ok':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2600)}
+const myName=()=>($('#nm')?.value||localStorage['maison:name']||'').trim();
+function renderLobby(){clearInterval(S.timer);S.code=null;history.replaceState(null,'','/');
+  const cats={Cartas:[],Tabuleiro:[],Salão:[]};S.games.forEach(g=>(cats[g.cat]||(cats[g.cat]=[])).push(g));
+  $('#app').innerHTML=`<div class="wrap"><div class="brand"><div class="logo">MAISON<small>CLUBE PRIVADO DE JOGOS</small></div>
+  <div class="row"><label class="muted" for="nm">Seu nome</label><input id="nm" class="inp" maxlength="16" value="${esc(localStorage['maison:name']||'')}" placeholder="Como quer ser chamado?"></div></div>
+  <div class="panel row" style="justify-content:space-between"><div><h3>Entrar em uma sala</h3><span class="muted">Recebeu um código ou link? Digite aqui.</span></div>
+  <form id="jf" class="row"><input id="jc" class="inp" maxlength="5" placeholder="CÓDIGO" style="text-transform:uppercase;width:130px;letter-spacing:3px"><button class="btn gold">Entrar</button></form></div>
+  ${Object.entries(cats).map(([c,l])=>`<div class="cat">${c==='Cartas'?'♠ Mesa de cartas':c==='Tabuleiro'?'♜ Tabuleiros':'🎱 Salão de jogos'}</div><div class="grid">${l.map(g=>`
+    <button type="button" class="gcard ${NEW.has(g.id)?'new':''}" data-g="${g.id}"><span class="ic">${g.icon}</span><b>${esc(g.name)}</b><span class="pl">${g.counts?g.counts.join(' ou '):g.min===g.max?g.min:g.min+'–'+g.max} jogadores · online</span><span class="d">${esc(g.desc)}</span></button>`).join('')}</div>`).join('')}
+  <div class="cat">🕹️ Arcade</div><div class="grid">${ARCADE.map(a=>`<a class="gcard new" style="text-decoration:none" href="${a.href}"><span class="ic">${a.icon}</span><b>${a.name}</b><span class="pl">${a.pl}</span><span class="d">${a.d}</span></a>`).join('')}</div>
+  <p class="muted center" style="margin-top:30px">Crie uma sala, envie o código aos amigos e complete as vagas com bots, se quiser.</p></div>`;
+  $('#nm').oninput=e=>localStorage['maison:name']=e.target.value;
+  $('#jf').onsubmit=async e=>{e.preventDefault();const code=$('#jc').value.trim().toUpperCase();if(!code)return toast('Digite o código');if(!myName())return toast('Digite seu nome primeiro'),$('#nm').focus();
+    const saved=localStorage['maison:'+code];try{const r=await api('join',{code,name:myName(),pid:saved});enter(r.code,r.pid)}catch(err){toast(err.message)}};
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{if(!myName()){toast('Digite seu nome primeiro');$('#nm').focus();return}
+    try{const r=await api('create',{game:b.dataset.g,name:myName()});enter(r.code,r.pid)}catch(err){toast(err.message)}})}
+function enter(code,pid){S.code=code;S.pid=pid;S.v=-1;S.started=null;localStorage['maison:'+code]=pid;history.replaceState(null,'','/?sala='+code);
+  $('#app').innerHTML=`<div class="wrap" id="room"><p class="muted">Conectando…</p></div>`;clearInterval(S.timer);poll();S.timer=setInterval(poll,700)}
+let busy=false;
+async function poll(){if(busy||!S.code)return;busy=true;try{const i=await api(`state?code=${S.code}&pid=${S.pid}`);
+    if(i.v!==S.v||i.started!==S.started){const changed=i.started!==S.started;S.info=i;S.v=i.v;S.started=i.started;i.started?renderGame(i,changed):renderRoom(i)}}
+  catch(e){if(/não encontrada/.test(e.message)){toast('A sala expirou');renderLobby()}}finally{busy=false}}
+function act(a){return api('act',{code:S.code,pid:S.pid,a}).then(()=>{busy=false;poll()}).catch(e=>toast(e.message))}
+const hostCall=(p,extra)=>api(p,{code:S.code,pid:S.pid,...extra}).then(poll).catch(e=>toast(e.message));
+function renderRoom(i){const link=location.origin+'/?sala='+i.code;
+  if(i.you<0){$('#app').innerHTML=`<div class="wrap"><div class="panel center"><h2>${esc(i.gameName)}</h2><p>Você ainda não está nesta sala.</p><button class="btn gold" id="jn">Entrar como ${esc(myName()||'Jogador')}</button> <button class="btn" id="bk">Voltar</button></div></div>`;
+    $('#jn').onclick=()=>api('join',{code:i.code,name:myName()||'Jogador'}).then(r=>enter(r.code,r.pid)).catch(e=>toast(e.message));$('#bk').onclick=renderLobby;return}
+  const need=i.counts?`Aceita ${i.counts.join(' ou ')} jogadores.`:`De ${i.min} a ${i.max} jogadores.`;
+  $('#app').innerHTML=`<div class="wrap"><div class="topbar"><button class="btn" id="out">← Lobby</button><h2>${esc(i.gameName)}</h2></div>
+  <div class="panel"><div class="row" style="justify-content:space-between"><div><div class="muted">Código da sala</div><div class="code">${i.code}</div></div>
+  <div class="row"><button class="btn" id="cp">📋 Copiar convite</button>${navigator.share?'<button class="btn" id="sh">Compartilhar</button>':''}</div></div>
+  <h3 style="margin-top:14px">Jogadores (${i.players.length}/${i.max})</h3><p class="muted">${need} ${i.game==='truco'?'No 2×2, as duplas são 1+3 e 2+4.':''}${i.game==='sinuca'?'Com 2: Bola 8. De 3 a 10: Bola da Vez.':''}</p>
+  <ul class="plist">${i.players.map((p,k)=>`<li><span class="dot ${p.online?'':'off'}"></span><b>${k+1}.</b> ${esc(p.name)} ${k===0?'<span class="chip">anfitrião</span>':''} ${k===i.you?'<span class="chip on">você</span>':''}
+   <span style="flex:1"></span>${i.host&&k>0?`<button class="btn sm" data-kick="${k}">Remover</button>`:''}</li>`).join('')}</ul>
+  ${i.host?`<div class="row"><button class="btn" id="bot" ${i.players.length>=i.max?'disabled':''}>🤖 Adicionar bot</button><button class="btn gold big" id="go">Começar partida</button></div>`:'<p class="muted">Aguardando o anfitrião começar…</p>'}</div></div>`;
+  $('#out').onclick=()=>{api('leave',{code:S.code,pid:S.pid}).catch(()=>{});renderLobby()};
+  $('#cp').onclick=()=>{navigator.clipboard?.writeText(link).then(()=>toast('Link copiado!',1),()=>toast(link,1))};
+  if($('#sh'))$('#sh').onclick=()=>navigator.share({title:'MAISON',text:`Jogue ${i.gameName} comigo! Código ${i.code}`,url:link}).catch(()=>{});
+  if(i.host){$('#bot').onclick=()=>hostCall('bot');$('#go').onclick=()=>hostCall('start');document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>hostCall('kick',{idx:+b.dataset.kick}))}}
+function renderGame(i,fresh){const v=i.view||{};
+  if(fresh||!$('#gb')){$('#app').innerHTML=`<div class="wrap"><div class="topbar"><button class="btn" id="out">← Lobby</button><h2>${esc(i.gameName)}</h2>
+    <span class="chip">Sala <b style="margin-left:4px">${i.code}</b></span><span id="hb"></span></div><div id="ov"></div><div id="gb"></div></div>`;
+    $('#out').onclick=()=>{if(confirm('Sair da partida?'))renderLobby()};
+    $('#gb').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)act(JSON.parse(t.dataset.a))})}
+  $('#hb').innerHTML=i.host?`<button class="btn sm" id="lb">Voltar à sala</button> ${v.over?'<button class="btn sm gold" id="rm">Revanche</button>':''}`:'';
+  if($('#lb'))$('#lb').onclick=()=>confirm('Encerrar a partida e voltar à sala?')&&hostCall('lobby');if($('#rm'))$('#rm').onclick=()=>hostCall('rematch');
+  $('#ov').innerHTML=v.over?`<div class="banner">🏆 ${esc(v.over)}</div>`:'';
+  const r=UI[i.game];if(!r){$('#gb').textContent='Interface indisponível';return}
+  try{r($('#gb'),v,act,i)}catch(e){console.error(e);$('#gb').innerHTML='<div class="status">Erro ao desenhar: '+esc(e.message)+'</div>'}}
+async function boot(){try{S.games=await api('games')}catch(e){$('#app').innerHTML='<div class="wrap"><div class="panel">Servidor indisponível. Recarregue em instantes.</div></div>';return}
+  const q=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();renderLobby();
+  if(q){const saved=localStorage['maison:'+q];if(saved)enter(q,saved);else{$('#jc').value=q;if(myName())$('#jf').requestSubmit();else toast('Digite seu nome e clique em Entrar',1)}}}
+addEventListener('DOMContentLoaded',boot);
+// utilidades de desenho compartilhadas
+const RED=new Set(['♥','♦']);
+const cardH=(c,cls='')=>c==null||typeof c==='number'?`<div class="card back ${cls}"></div>`:c.hidden?`<div class="card back ${cls}" title="Encoberta"></div>`:`<div class="card ${RED.has(c.s)?'red':''} ${cls}"><span class="cr">${c.r==='T'?'10':c.r}</span><span class="cs">${c.s}</span></div>`;
+const PIPS={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const pipsH=n=>[...Array(9)].map((_,k)=>PIPS[n].includes(k)?'<span class="pip"></span>':'<span></span>').join('');
+const nameChips=(v,turn,extra=()=>'')=>`<div class="chips">${v.names.map((n,k)=>`<span class="chip ${turn===k&&!v.over?'on':''}">${k===v.me?'⭐ ':''}${esc(n)}${extra(k)}</span>`).join('')}</div>`;

@@ -1,10 +1,18 @@
-'use strict';
-const crypto=require('crypto');const rand=n=>crypto.randomInt(n);
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
-function card(){const cols=Array.from({length:5},(_,c)=>shuffle(Array.from({length:15},(_,i)=>c*15+i+1)).slice(0,5));const rows=Array.from({length:5},(_,r)=>cols.map(c=>c[r]));rows[2][2]=0;return rows;}
-function game(n){if(!Number.isInteger(n)||n<1||n>100)throw Error('Participantes inválidos');return {cards:Array.from({length:n},card),drawn:[],marks:Array.from({length:n},()=>[]),winner:null};}
-function draw(g){const left=Array.from({length:75},(_,i)=>i+1).filter(v=>!g.drawn.includes(v));if(!left.length)throw Error('Sorteio encerrado');const v=left[rand(left.length)];g.drawn.push(v);return v;}
-function mark(g,p,v){if(!Number.isInteger(p)||p<0||p>=g.cards.length)throw Error('Jogador inválido');if(v===0)return true;if(!g.drawn.includes(v)||!g.cards[p].flat().includes(v))throw Error('Número inválido ou não sorteado');if(!g.marks[p].includes(v))g.marks[p].push(v);return true;}
-function hasLine(g,p){const c=g.cards[p],m=new Set([...g.marks[p],0]);const lines=[...c,...Array.from({length:5},(_,j)=>c.map(r=>r[j])),[0,1,2,3,4].map(i=>c[i][i]),[0,1,2,3,4].map(i=>c[i][4-i])];return lines.some(l=>l.every(v=>m.has(v)));}
-function winner(g,p){if(hasLine(g,p)){g.winner=p;return true;}return false;}
-module.exports={card,game,draw,mark,winner,hasLine};
+const{shuffle}=require('./util');
+function card(){const c=[];for(let col=0;col<5;col++){const nums=shuffle([...Array(15).keys()].map(k=>k+1+col*15)).slice(0,5);c.push(nums)}
+  const g=[];for(let r=0;r<5;r++){g.push([]);for(let col=0;col<5;col++)g[r].push(r===2&&col===2?0:c[col][r])}return g}
+function lines(g,m){const L=[];for(let r=0;r<5;r++)L.push([...Array(5).keys()].map(c=>[r,c]));for(let c=0;c<5;c++)L.push([...Array(5).keys()].map(r=>[r,c]));
+  L.push([0,1,2,3,4].map(k=>[k,k]),[0,1,2,3,4].map(k=>[k,4-k]));return L.find(l=>l.every(([r,c])=>m[r][c]))}
+module.exports={id:'bingo',name:'Bingo',min:1,max:10,cat:'Salão',icon:'🎯',desc:'Cartela 5×5. Marque os números sorteados e grite BINGO ao completar uma linha.',
+init(n,o,names){const s={n,names,cards:names.map(()=>card()),marks:names.map(()=>Array.from({length:5},(_,r)=>Array(5).fill(false).map((x,c)=>r===2&&c===2))),drawn:[],bag:shuffle([...Array(75).keys()].map(k=>k+1)),clock:0,speed:5,over:null,msg:'O sorteio vai começar!'};return s},
+view(s,i){return{names:s.names,n:s.n,drawn:s.drawn,last:s.drawn[s.drawn.length-1],over:s.over,msg:s.msg,me:i,card:i>=0?s.cards[i]:null,marks:i>=0?s.marks[i]:null,
+  progress:s.marks.map(m=>m.flat().filter(Boolean).length),win:s.win}},
+tick(s){if(s.over)return;if(++s.clock>=s.speed){s.clock=0;const b=s.bag.pop();if(b==null){s.over='Bolas esgotadas: ninguém completou.';return true}s.drawn.push(b);s.msg=`Saiu ${'BINGO'[Math.floor((b-1)/15)]}-${b}`;return true}},
+act(s,i,a){if(s.over)return'Fim de jogo';
+  if(a.t==='mark'){const r=a.r|0,c=a.c|0,v=(s.cards[i][r]||[])[c];if(v==null)return'Inválido';if(v&&!s.drawn.includes(v))return'Esse número ainda não saiu';s.marks[i][r][c]=!s.marks[i][r][c]||!v;return}
+  if(a.t==='bingo'){const l=lines(s.cards[i],s.marks[i].map((row,r)=>row.map((m,c)=>m&&(s.cards[i][r][c]===0||s.drawn.includes(s.cards[i][r][c])))));
+    if(!l)return'Ainda não tem linha completa!';s.win={p:i,line:l};s.over=`BINGO! ${s.names[i]} venceu!`;return}
+  return'Ação inválida'},
+bot(s,i){if(s.over)return null;const g=s.cards[i];for(let r=0;r<5;r++)for(let c=0;c<5;c++)if(!s.marks[i][r][c]&&s.drawn.includes(g[r][c])&&Math.random()<.6)return{t:'mark',r,c};
+  if(lines(g,s.marks[i]))return{t:'bingo'};return null}
+};
