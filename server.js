@@ -1,7 +1,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {games,META}=require('./games');
-const rooms=new Map();
+const {games,META}=require('./games-plus');
+const live=require('./live');const rooms=new Map();
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika','Léo'];
 const newCode=()=>{let c;do{c=Array.from({length:5},()=>ALPH[crypto.randomInt(ALPH.length)]).join('');}while(rooms.has(c));return c;};
@@ -21,16 +21,22 @@ function botStep(r){const g=games[r.game];if(!r.state||typeof g.bot!=='function'
 setInterval(()=>{const now=Date.now();for(const [c,r] of rooms){if(now-r.touched>6*3600e3){rooms.delete(c);continue;}try{const g=games[r.game];if(r.state&&g.tick&&g.tick(r.state))r.version++;botStep(r);}catch(e){console.error('tick',c,e.message);}}},Number(process.env.MAISON_BOT_MS)||650).unref();
 const json=(res,status,obj)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
 const routes={'/api/create':create,'/api/join':join,'/api/state':view,'/api/action':act,'/api/bots':fillBots,'/api/version':b=>{const r=getRoom(b.code);seatOf(r,b.token);return {version:r.version,ready:!!r.state};}};
-const STATIC=/^\/(index\.html|bruxas\.html|pinball\.html|style\.css|core\.js|g-[a-z]+\.js)$/;const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
-function serve(res,url){const f=url==='/'?'/index.html':url;if(!STATIC.test(f)){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado');}const full=path.join(__dirname,f.slice(1));const body=fs.readFileSync(full);res.writeHead(200,{'Content-Type':MIME[path.extname(full)],'Cache-Control':'no-cache'});res.end(body);}
-function server(){return http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');try{
+const STATIC=/^\/(index\.html|bruxas\.html|style\.css|core\.js|g-[a-z]+\.js)$/;
+const ASTATIC=/^\/a\/([a-z0-9-]+\.(html|js|css))$/;
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const BRUXAS_FIX='<link rel="stylesheet" href="/a/kit-music.css"><script src="/a/bruxas-fix.js"></script><script src="/a/kit.js"></script><script>window.MaisonKit&&MaisonKit.musicBar({left:true})</script>';
+function serve(res,url){const f=url==='/'?'/index.html':url;const a=ASTATIC.exec(f);let full;if(a)full=path.join(__dirname,'a',a[1]);else if(STATIC.test(f))full=path.join(__dirname,f.slice(1));
+ if(!full||!fs.existsSync(full)){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado');}
+ let body=fs.readFileSync(full);if(f==='/bruxas.html')body=Buffer.from(body.toString('utf8').replace('</body>',BRUXAS_FIX+'</body>'));
+ res.writeHead(200,{'Content-Type':MIME[path.extname(full)],'Cache-Control':'no-cache'});res.end(body);}
+function server(){const srv=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');try{
  if(req.method==='GET'&&url.pathname==='/favicon.ico'){res.writeHead(204);return res.end();}
- if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,rooms:rooms.size,games:Object.keys(META).length});
+ if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,rooms:rooms.size,live:live.rooms.size,games:Object.keys(META).length});
  if(req.method==='GET'&&url.pathname==='/api/games')return json(res,200,Object.values(META));
  if(req.method==='GET')return serve(res,url.pathname);
  const fn=routes[url.pathname];if(req.method!=='POST'||!fn)return json(res,404,{error:'Rota inexistente'});
  let raw='';for await(const part of req){raw+=part;if(raw.length>32768)throw Error('Requisição muito grande');}
  let body;try{body=JSON.parse(raw||'{}');}catch{throw Error('JSON inválido');}return json(res,200,fn(body));
- }catch(e){if(res.headersSent)return res.end();return json(res,400,{error:e.message||'Erro'});}});}
+ }catch(e){if(res.headersSent)return res.end();return json(res,400,{error:e.message||'Erro'});}});live.attach(srv);return srv;}
 if(require.main===module){const port=Number(process.env.PORT)||3000;server().listen(port,'0.0.0.0',()=>console.log('MAISON na porta '+port));}
 module.exports={server,rooms,botStep};
