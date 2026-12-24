@@ -1,11 +1,17 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MAISON | Private Game Club</title><link rel="stylesheet" href="/style.css"></head>
+<title>MAISON | Private Game Club</title><link rel="stylesheet" href="/style.css">
+<style>
+.game.solo{background:linear-gradient(160deg,#13283f,#0a1522);border-color:#3f6f9a}.game.solo .ic{background:#0c1d30;border-color:#6fa8d8;color:#bfe3ff;font-size:24px}.game.solo .btn{background:linear-gradient(#7fd0e8,#2f86b8);color:#04121c;border-color:#bfe9ff}.game.solo .tag{color:#9fd6f5}
+.game.solo:has(a[href="/bruxas.html"]){background:linear-gradient(160deg,#3a1d4f,#1a0d26);border-color:#8a5bb8}.game.solo:has(a[href="/bruxas.html"]) .ic{background:#24103a;border-color:#a77de0}.game.solo:has(a[href="/bruxas.html"]) .btn{background:linear-gradient(#ff8a3d,#d13a0c);color:#fff;border-color:#ffd35a}
+.game.solo:has(a[href="/pinball.html"]){background:linear-gradient(160deg,#2a1d48,#120a24);border-color:#a77de0}.game.solo:has(a[href="/pinball.html"]) .btn{background:linear-gradient(#c9a6ff,#7a4fd0);color:#fff;border-color:#e9dcff}
+.game{transition:transform .15s,box-shadow .15s}.game:hover{transform:translateY(-3px);box-shadow:0 22px 44px #0008}
+</style></head>
 <body>
 <header class="top"><div class="brand">MAISON<small>PRIVATE GAME CLUB</small></div><div id="topRight" class="muted"></div></header>
 <main>
 <section id="lobby">
- <div class="hero"><div><div class="eyebrow">Salas privadas · multiplayer</div><h1>Escolha uma mesa e convide seus amigos.</h1><p class="muted">Dezesseis jogos multiplayer e um caça-níquel com fichas virtuais. Crie a sala, compartilhe o código ou o link, ou complete a mesa com jogadores virtuais.</p></div>
+ <div class="hero"><div><div class="eyebrow">Salas privadas · multiplayer</div><h1>Escolha uma mesa e convide seus amigos.</h1><p class="muted">Dezesseis jogos multiplayer, cinco jogos de arcade e um caça-níquel com fichas virtuais. Crie a sala, compartilhe o código ou o link, ou complete a mesa com jogadores virtuais.</p></div>
  <div class="card"><div class="row"><label class="field" style="flex:1">Seu nome<input id="nameIn" maxlength="20" placeholder="Como quer ser chamado?" autocomplete="nickname"></label></div><div class="row end" style="margin-top:10px"><label class="field" style="flex:1">Código da sala<input id="codeIn" maxlength="5" placeholder="Ex.: K7M2Q" style="text-transform:uppercase;letter-spacing:.2em"></label><button class="btn" id="joinBtn" type="button">Entrar</button></div></div></div>
  <div class="chips" id="cats" role="tablist"></div>
  <div class="games" id="games"></div>
@@ -19,5 +25,5 @@
 </main>
 <div id="toast" role="alert"></div>
 <script src="/core.js"></script>
-<script src="/g-classic.js"></script><script src="/g-cards.js"></script><script src="/g-boards.js"></script><script src="/g-extra.js"></script>
+<script src="/g-classic.js"></script><script src="/g-cards.js"></script><script src="/g-boards.js"></script><script src="/g-extra.js"></script><script src="/g-sinuca.js"></script>
 </body></html>

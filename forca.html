@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forca | MAISON</title>
+<style>:root{--bg:#07140f;--panel:#10261e;--line:#2f5546;--gold:#d4b06a;--gold2:#f0d79c;--ink:#f4ecdc;--muted:#9fb5aa;--red:#c4473b;--ok:#4fae78}
+*{box-sizing:border-box}html,body{margin:0}body{background:radial-gradient(1200px 600px at 50% -10%,#1f4a3a 0%,#0a1c15 55%,var(--bg) 100%);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif;min-height:100vh;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px clamp(14px,4vw,48px);border-bottom:1px solid #ffffff14;background:#06110ccc;position:sticky;top:0;z-index:20;backdrop-filter:blur(6px)}
+.brand{font:600 22px Georgia,serif;letter-spacing:.32em;color:var(--gold);text-decoration:none}.brand small{display:block;font:10px "Segoe UI",sans-serif;letter-spacing:.28em;color:var(--muted)}
+main{max-width:1180px;margin:0 auto;padding:20px clamp(10px,3vw,28px) 50px}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);text-transform:uppercase}
+h1{font:400 clamp(28px,4vw,40px)/1.1 Georgia,serif;margin:4px 0 14px}
+.btn{border:1px solid #c7a35d;background:linear-gradient(#e1c07c,#c39b52);color:#1a1408;font-weight:700;border-radius:10px;padding:9px 16px;text-decoration:none;display:inline-block}.btn:hover{filter:brightness(1.08)}.btn.ghost{background:transparent;color:var(--ink);border-color:#58806f}.btn.sm{padding:6px 10px;font-size:13px}.btn.on{background:var(--gold);color:#1a1408}
+.card{background:linear-gradient(160deg,#16342a,#0e231b);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 40px #0006}
+.frame{background:#0a1c15;border:10px solid #4a3020;outline:2px solid #b8925a;border-radius:22px;padding:8px;box-shadow:inset 0 0 40px #000a,0 20px 40px #0007;position:relative}
+canvas{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:12px;touch-action:none}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+.side{display:flex;flex-direction:column;gap:12px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid #ffffff12}.stat b{font:700 24px Georgia,serif;color:var(--gold2)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.keys{font-size:12px;color:var(--muted);line-height:1.7}.keys kbd{background:#081a13;border:1px solid #3e6555;border-radius:5px;padding:1px 6px;color:var(--ink);font:12px ui-monospace,Consolas,monospace}
+.pad{display:none;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}.pad button{min-width:64px;height:56px;border-radius:14px;border:1px solid #58806f;background:#0e2a20;color:var(--gold2);font:700 20px Georgia,serif;touch-action:manipulation}.pad button:active{background:#2a4a3c}
+@media (hover:none),(max-width:860px){.pad{display:flex}}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.frame{border-width:6px}}
+.fz-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fz-lives{font-size:22px;letter-spacing:4px}
+.fz-main{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:center}.fz-right{display:flex;flex-direction:column;gap:16px;align-items:center}
+.fz-word{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:70px}.fz-word span{width:clamp(28px,5vw,44px);height:clamp(40px,7vw,58px);border-bottom:3px solid #d4b06a;display:grid;place-items:center;font:700 clamp(22px,4vw,36px) Georgia,serif;color:#f4ecdc;transition:transform .2s}.fz-word span.sp{border:0;width:16px}.fz-word span.show{animation:pop .35s}.fz-word span.miss{color:#ff8f7f}
+@keyframes pop{0%{transform:scale(.3) translateY(10px)}70%{transform:scale(1.2)}100%{transform:none}}
+.fz-msg{min-height:30px;font:400 22px Georgia,serif;color:#f0d79c;text-align:center}
+.fz-kb{display:grid;grid-template-columns:repeat(13,1fr);gap:6px;margin-top:16px}.fz-kb button{height:46px;border-radius:10px;border:1px solid #58806f;background:#0e2a20;color:#f4ecdc;font:700 18px Georgia,serif;touch-action:manipulation}.fz-kb button:hover:enabled{border-color:#d4b06a}.fz-kb button.ok{background:#1f5a3a;border-color:#4fae78;color:#cff5dc}.fz-kb button.no{background:#4a1f1b;border-color:#c4473b;color:#ffc9c2}.fz-kb button:disabled{cursor:default}
+dialog{background:linear-gradient(160deg,#16342a,#0e231b);color:#f4ecdc;border:1px solid #d4b06a;border-radius:16px;padding:18px;width:min(92vw,360px)}dialog::backdrop{background:#000a}dialog input{width:100%;margin:4px 0 8px;background:#081a13;border:1px solid #3e6555;color:#f4ecdc;border-radius:10px;padding:9px 11px;font:inherit}
+@media (max-width:860px){.fz-main{grid-template-columns:1fr}.fz-kb{grid-template-columns:repeat(9,1fr)}#cv{max-width:220px}}
+</style></head><body>
+<header class="top"><a class="brand" href="/">MAISON<small>PRIVATE GAME CLUB</small></a><div class="row"><button type="button" class="btn ghost sm" id="snd">🔊 Som</button><a class="btn ghost sm" href="/">← Voltar ao clube</a></div></header>
+<main><div class="eyebrow">Palavras · solo ou dupla</div><h1>Forca</h1>
+<div class="layout"><div class="frame" style="padding:18px"><div class="fz-top"><div><div class="eyebrow" id="cat">Categoria</div><div class="muted small" id="sub"></div></div><div class="fz-lives" id="lives"></div></div>
+<div class="fz-main"><canvas id="cv" width="300" height="320" aria-label="Forca"></canvas><div class="fz-right"><div class="fz-word" id="word" aria-live="polite"></div><div class="fz-msg" id="msg"></div><div class="row" style="justify-content:center"><button type="button" class="btn sm ghost" id="hint">💡 Revelar letra (−1 vida)</button><button type="button" class="btn sm" id="nextB">Nova palavra</button></div></div></div>
+<div class="fz-kb" id="kb"></div></div>
+<aside class="side"><div class="card"><div class="eyebrow" style="margin-bottom:8px">Modo</div><div class="row"><button type="button" class="btn sm" data-m="solo">Solo</button><button type="button" class="btn sm ghost" data-m="duo">Dupla</button></div>
+<div class="row" style="margin-top:8px" id="catSel"></div></div>
+<div class="card"><div class="stat"><span class="muted">Pontos</span><b id="sc">0</b></div><div class="stat"><span class="muted">Sequência</span><b id="sq">0</b></div><div class="stat"><span class="muted">Melhor sequência</span><b id="bs">0</b></div></div>
+<div class="card keys"><div class="eyebrow" style="margin-bottom:6px">Como jogar</div>Digite letras no teclado ou toque nas teclas. Acentos não importam: <kbd>A</kbd> revela Á, Ã, Â…<br>6 erros e o boneco é enforcado. Acertar a palavra soma pontos pelas vidas restantes e aumenta a sequência.<br><b>Dupla:</b> um jogador digita a palavra secreta e o outro tenta adivinhar.</div></aside></div>
+<dialog id="dlg"><form method="dialog" id="dForm"><h3 style="margin:0 0 6px;font:400 24px Georgia,serif;color:#f0d79c">Palavra secreta</h3><p class="muted small" style="margin:0 0 10px">Quem vai adivinhar não deve olhar!</p><label class="muted small">Palavra (só letras e espaços)<input id="dWord" type="password" maxlength="24" autocomplete="off"></label><label class="muted small">Dica / categoria<input id="dCat" maxlength="24" autocomplete="off" placeholder="Ex.: Filme"></label><div class="row" style="justify-content:end;margin-top:12px"><button type="button" class="btn ghost sm" id="dCancel">Cancelar</button><button class="btn sm" id="dOk">Começar</button></div></form></dialog>
+
+</main>
+<script>
+const SFX=(()=>{let ctx=null,on=(()=>{try{return localStorage.getItem('maison-som')!=='0';}catch(e){return true;}})();
+ const get=()=>{if(!on)return null;if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();}if(ctx.state==='suspended')ctx.resume();return ctx;};
+ function tone(f,d=.12,type='sine',v=.18,f2=null,delay=0){const c=get();if(!c)return;const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.05);}
+ function noise(d=.1,v=.2,freq=1500,q=1,delay=0){const c=get();if(!c)return;const t=c.currentTime+delay,len=Math.max(1,Math.floor(c.sampleRate*d)),buf=c.createBuffer(1,len,c.sampleRate),a=buf.getChannelData(0);for(let i=0;i<len;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=v;s.connect(f).connect(g).connect(c.destination);s.start(t);}
+ const seq=(notes,step=.12,type='triangle',v=.15)=>notes.forEach((f,i)=>f&&tone(f,step*1.4,type,v,null,i*step));
+ function bind(btn){const upd=()=>btn.textContent=on?'🔊 Som':'🔇 Mudo';upd();btn.addEventListener('click',()=>{on=!on;try{localStorage.setItem('maison-som',on?'1':'0');}catch(e){}upd();if(on)tone(880,.1,'triangle',.12);});}
+ return {tone,noise,seq,bind,wake:get};})();
+const REC={get:k=>{try{return Number(localStorage.getItem('maison-'+k))||0;}catch(e){return 0;}},set:(k,v)=>{try{localStorage.setItem('maison-'+k,String(v));}catch(e){}}};
+
+SFX.bind(document.getElementById('snd'));
+(()=>{'use strict';
+const $=id=>document.getElementById(id);const cv=$('cv'),g=cv.getContext('2d');
+const BANK={'Animais':['ELEFANTE','GIRAFA','JACARÉ','TAMANDUÁ','CAPIVARA','ONÇA-PINTADA','PAPAGAIO','TUCANO','HIPOPÓTAMO','CAMALEÃO','ORNITORRINCO','PINGUIM','TARTARUGA','BORBOLETA','ESCORPIÃO','LAGARTIXA','GOLFINHO','CANGURU','RINOCERONTE','SUCURI','QUATI','BEIJA-FLOR','TATU','MICO-LEÃO-DOURADO','CORUJA','ARARA-AZUL'],
+ 'Frutas':['ABACAXI','JABUTICABA','MARACUJÁ','PITANGA','CAJU','GOIABA','MELANCIA','TANGERINA','FRAMBOESA','ACEROLA','CUPUAÇU','AÇAÍ','CARAMBOLA','MANGA','PÊSSEGO','JACA','GRAVIOLA','AMORA','ROMÃ','KIWI','CEREJA','PITAIA','MIRTILO','BURITI'],
+ 'Países':['BRASIL','ARGENTINA','PORTUGAL','JAPÃO','AUSTRÁLIA','CANADÁ','MARROCOS','NORUEGA','MOÇAMBIQUE','COLÔMBIA','ISLÂNDIA','EGITO','ÍNDIA','MÉXICO','TAILÂNDIA','ESCÓCIA','CHILE','GRÉCIA','TURQUIA','VIETNÃ','URUGUAI','ANGOLA','SUÉCIA','NOVA ZELÂNDIA'],
+ 'Profissões':['ENGENHEIRO','ENFERMEIRA','ARQUITETO','ASTRONAUTA','BOMBEIRO','CARPINTEIRO','JORNALISTA','VETERINÁRIO','ELETRICISTA','PROGRAMADOR','FOTÓGRAFO','CONFEITEIRO','MOTORISTA','PROFESSOR','ADVOGADO','CIENTISTA','PILOTO','NUTRICIONISTA','ANALISTA','COMPRADOR','LOGÍSTICO','AGRÔNOMO'],
+ 'Objetos':['GUARDA-CHUVA','LIQUIDIFICADOR','TELESCÓPIO','ESCORREGADOR','APONTADOR','TRAVESSEIRO','VENTILADOR','CHAVEIRO','CALCULADORA','MICROFONE','BICICLETA','LANTERNA','TESOURA','RELÓGIO','ESPELHO','PANELA','CADEADO','BÚSSOLA','MOCHILA','GRAMPEADOR','PAPELÃO','EMBALAGEM'],
+ 'Esportes':['FUTEBOL','VÔLEI','BASQUETE','HANDEBOL','NATAÇÃO','CAPOEIRA','JUDÔ','SURFE','SKATE','ATLETISMO','GINÁSTICA','ESGRIMA','TÊNIS','XADREZ','CICLISMO','REMO','SINUCA','BOLICHE','TAEKWONDO','ESCALADA','PING-PONGUE','AUTOMOBILISMO'],
+ 'Cidades brasileiras':['SÃO PAULO','JUNDIAÍ','CAMPINAS','FLORIANÓPOLIS','SALVADOR','RECIFE','MANAUS','BELÉM','CURITIBA','FORTALEZA','GOIÂNIA','TELÊMACO BORBA','PORTO ALEGRE','NATAL','MACEIÓ','OURO PRETO','PARATY','GRAMADO','SANTOS','SOROCABA','PIRACICABA','BONITO','LONDRINA','CUIABÁ'],
+ 'Comidas':['FEIJOADA','BRIGADEIRO','COXINHA','PÃO DE QUEIJO','MOQUECA','TAPIOCA','ACARAJÉ','PAMONHA','CUSCUZ','PASTEL','LASANHA','ESTROGONOFE','QUINDIM','PAÇOCA','CANJICA','BAIÃO DE DOIS','VATAPÁ','ESFIHA','PUDIM','BOBÓ DE CAMARÃO','ARROZ CARRETEIRO','BOLINHO DE CHUVA']};
+const norm=c=>c.normalize('NFD').replace(/[\u0300-\u036f]/g,'');const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+let mode='solo',catPick='Todas',word,cat,guessed,wrong,over,score=0,streak=0,best=REC.get('forca-seq'),used={},shake=0,drawn=0;
+$('bs').textContent=best;
+$('catSel').innerHTML=['Todas',...Object.keys(BANK)].map(c=>`<button type="button" class="btn sm ${c==='Todas'?'':'ghost'}" data-c="${c}">${c}</button>`).join('');
+document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{catPick=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('ghost',x!==b));if(mode==='solo')newWord();}));
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('ghost',x!==b));$('catSel').style.display=mode==='solo'?'':'none';SFX.wake();newWord();}));
+$('kb').innerHTML=LET.map(l=>`<button type="button" data-l="${l}">${l}</button>`).join('');
+$('kb').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)guess(b.dataset.l);});
+addEventListener('keydown',e=>{if($('dlg').open)return;const l=norm(e.key.toUpperCase());if(/^[A-Z]$/.test(l))guess(l);else if(e.key==='Enter'&&over)newWord();});
+$('nextB').addEventListener('click',()=>{SFX.wake();if(!over&&mode==='solo'&&guessed.size){streak=0;$('sq').textContent=0;}newWord();});
+$('hint').addEventListener('click',()=>{if(over||wrong>=5)return;const hidden=[...new Set([...word].map(norm).filter(c=>/[A-Z]/.test(c)&&!guessed.has(c)))];if(!hidden.length)return;wrong++;drawn=wrong;SFX.tone(300,.15,'triangle',.1);guess(hidden[Math.floor(Math.random()*hidden.length)],true);});
+const dlg=$('dlg');$('dCancel').addEventListener('click',()=>{dlg.close();mode='solo';document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('ghost',x.dataset.m!=='solo'));$('catSel').style.display='';newWord();});
+$('dForm').addEventListener('submit',e=>{const w=$('dWord').value.toUpperCase().replace(/\s+/g,' ').trim();if(!/^[A-ZÀ-Ý -]{2,24}$/.test(w)||!/[A-Z]/.test(norm(w))){e.preventDefault();$('dWord').focus();return;}start(w,($('dCat').value.trim()||'Palavra secreta').slice(0,24));$('dWord').value='';$('dCat').value='';});
+function newWord(){if(mode==='duo'){dlg.showModal();$('dWord').focus();return;}const cats=catPick==='Todas'?Object.keys(BANK):[catPick];const c=cats[Math.floor(Math.random()*cats.length)];const list=BANK[c];let w;do{w=list[Math.floor(Math.random()*list.length)];}while(w===word&&list.length>1);start(w,c);}
+function start(w,c){word=w;cat=c;guessed=new Set();wrong=0;drawn=0;over=false;$('cat').textContent=c;$('sub').textContent=`${[...w].filter(ch=>/[A-Z]/.test(norm(ch))).length} letras${w.includes(' ')?' · '+(w.split(' ').length)+' palavras':''}`;$('msg').textContent='';document.querySelectorAll('[data-l]').forEach(b=>{b.disabled=false;b.className='';});render(true);}
+function guess(l,free=false){if(over||guessed.has(l))return;SFX.wake();guessed.add(l);const b=document.querySelector(`[data-l="${l}"]`);const hit=[...word].some(c=>norm(c)===l);b.disabled=true;b.className=hit?'ok':'no';
+ if(hit){SFX.tone(784,.08,'triangle',.13);SFX.tone(1175,.12,'triangle',.1,null,.07);}else if(!free){wrong++;shake=10;SFX.tone(180,.25,'sawtooth',.1,120);}
+ const done=[...word].every(c=>!/[A-Z]/.test(norm(c))||guessed.has(norm(c)));
+ if(done){over=true;const pts=(6-wrong)*10+word.replace(/[^A-ZÀ-Ý]/g,'').length;score+=pts;streak++;if(streak>best){best=streak;REC.set('forca-seq',best);$('bs').textContent=best;}$('msg').innerHTML=`🎉 Acertou! +${pts} pontos`;SFX.seq([523,659,784,1047],.1,'triangle',.15);}
+ else if(wrong>=6){over=true;streak=0;$('msg').innerHTML=`A palavra era <b>${word}</b>`;SFX.seq([392,370,349,330],.18,'sawtooth',.09);}
+ if(over)document.querySelectorAll('[data-l]').forEach(x=>x.disabled=true);$('sc').textContent=score;$('sq').textContent=streak;render(false,hit?l:null);}
+function render(fresh,newL){$('lives').textContent='♥'.repeat(Math.max(0,6-wrong))+'♡'.repeat(Math.min(6,wrong));
+ $('word').innerHTML=[...word].map(c=>{if(c===' ')return '<span class="sp"></span>';const n=norm(c);if(!/[A-Z]/.test(n))return `<span>${c}</span>`;const show=guessed.has(n);return `<span class="${show&&newL===n?'show':''} ${!show&&over?'miss':''}">${show||over?c:''}</span>`;}).join('');
+ $('hint').disabled=over||wrong>=5;}
+let anim=0,last=0;
+function line(x1,y1,x2,y2,p){g.beginPath();g.moveTo(x1,y1);g.lineTo(x1+(x2-x1)*p,y1+(y2-y1)*p);g.stroke();}
+function draw(t){const dt=Math.min(.05,(t-(last||t))/1000);last=t;if(drawn<wrong)drawn=Math.min(wrong,drawn+dt*5);else drawn=wrong;
+ g.save();g.clearRect(0,0,300,320);if(shake>0){g.translate((Math.random()-.5)*shake,0);shake*=.85;if(shake<.4)shake=0;}
+ const wood=g.createLinearGradient(0,0,20,0);wood.addColorStop(0,'#7a5434');wood.addColorStop(1,'#4a3020');g.fillStyle='#3b2414';g.fillRect(20,290,200,14);g.fillStyle=wood;g.fillRect(60,30,14,262);g.fillRect(60,30,150,12);g.strokeStyle='#4a3020';g.lineWidth=8;g.beginPath();g.moveTo(74,80);g.lineTo(112,42);g.stroke();
+ g.strokeStyle='#c9a26a';g.lineWidth=3;line(190,42,190,78,1);
+ const sway=over&&wrong>=6?Math.sin(t/500)*.06:0;g.translate(190,78);g.rotate(sway);g.translate(-190,-78);
+ g.strokeStyle='#f4ecdc';g.lineWidth=5;g.lineCap='round';const P=k=>Math.max(0,Math.min(1,drawn-k));
+ if(P(0)>0){g.beginPath();g.arc(190,100,22,-Math.PI/2,-Math.PI/2+Math.PI*2*P(0));g.stroke();}
+ if(P(1)>0)line(190,122,190,195,P(1));if(P(2)>0)line(190,140,160,175,P(2));if(P(3)>0)line(190,140,220,175,P(3));if(P(4)>0)line(190,195,165,245,P(4));if(P(5)>0)line(190,195,215,245,P(5));
+ if(over&&wrong>=6){g.lineWidth=2.5;[[182,95],[198,95]].forEach(([x,y])=>{g.beginPath();g.moveTo(x-4,y-4);g.lineTo(x+4,y+4);g.moveTo(x+4,y-4);g.lineTo(x-4,y+4);g.stroke();});}
+ else if(over&&P(0)>=1){g.fillStyle='#f4ecdc';g.beginPath();g.arc(190,104,8,0,Math.PI);g.stroke();}
+ g.restore();if(over&&wrong<6){g.fillStyle='#ffd86b';g.font='28px serif';g.textAlign='center';g.fillText('★',190+Math.sin(t/300)*60,40+Math.cos(t/300)*12);}
+ requestAnimationFrame(draw);}
+newWord();requestAnimationFrame(draw);
+
+})();
+</script></body></html>

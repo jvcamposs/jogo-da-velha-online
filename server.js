@@ -1,6 +1,6 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {games,META}=require('./games');
+const {games,META}=require('./games-plus');
 const rooms=new Map();
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika','Léo'];
@@ -18,10 +18,14 @@ function fillBots({code,token}){const r=getRoom(code),p=seatOf(r,token),g=games[
 function view({code,token,since,epoch}){const r=getRoom(code),p=seatOf(r,token),g=games[r.game];const base={code:r.code,game:r.game,title:g.title,you:p,n:r.n,players:r.seats.map(s=>s?{name:s.name,bot:!!s.bot}:null),ready:!!r.state,version:r.version,canBots:p===0&&!r.state&&typeof g.bot==='function',host:p===0};if(!r.state)return base;return {...base,turn:g.turn(r.state),state:g.view(r.state,p,{since:Number(since),epoch:Number(epoch)})};}
 function act({code,token,action,args}){const r=getRoom(code),p=seatOf(r,token),g=games[r.game];if(!r.state)throw Error('Aguardando todos os jogadores entrarem');const fn=Object.prototype.hasOwnProperty.call(g.actions,action)&&g.actions[action];if(!fn)throw Error('Ação inválida');if(args!==undefined&&(!Array.isArray(args)||args.length>5))throw Error('Parâmetros inválidos');const draft=structuredClone(r.state);const result=fn(draft,p,args||[]);r.state=draft;r.version++;return {result:result===undefined?null:result};}
 function botStep(r){const g=games[r.game];if(!r.state||typeof g.bot!=='function')return;for(let p=0;p<r.n;p++){if(!r.seats[p]||!r.seats[p].bot)continue;let cands;try{cands=g.bot(r.state,p);}catch(e){continue;}if(!cands||!cands.length)continue;for(const [a,args] of cands){try{const d=structuredClone(r.state);g.actions[a](d,p,(args||[]).map(x=>x===undefined?null:x));r.state=d;r.version++;return;}catch(e){}}}}
-setInterval(()=>{const now=Date.now();for(const [c,r] of rooms){if(now-r.touched>6*3600e3){rooms.delete(c);continue;}try{const g=games[r.game];if(r.state&&g.tick&&g.tick(r.state))r.version++;botStep(r);}catch(e){console.error('tick',c,e.message);}}},Number(process.env.MAISON_BOT_MS)||650).unref();
+// Na sinuca, o jogador virtual espera a animação da tacada anterior terminar antes de jogar.
+const busyUntil=new Map();
+setInterval(()=>{const now=Date.now();for(const [c,r] of rooms){if(now-r.touched>6*3600e3){rooms.delete(c);busyUntil.delete(c);continue;}try{const g=games[r.game];if(r.state&&g.tick&&g.tick(r.state))r.version++;
+ if(r.game==='sinuca'&&r.state){const ls=r.state.lastShot;if(ls&&ls.id!==(busyUntil.get(c)||{}).id){busyUntil.set(c,{id:ls.id,t:now+Math.min(8000,(ls.frames||[]).length*34)+700});}const b=busyUntil.get(c);if(b&&now<b.t)continue;}
+ botStep(r);}catch(e){console.error('tick',c,e.message);}}},Number(process.env.MAISON_BOT_MS)||650).unref();
 const json=(res,status,obj)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
 const routes={'/api/create':create,'/api/join':join,'/api/state':view,'/api/action':act,'/api/bots':fillBots,'/api/version':b=>{const r=getRoom(b.code);seatOf(r,b.token);return {version:r.version,ready:!!r.state};}};
-const STATIC=/^\/(index\.html|bruxas\.html|style\.css|core\.js|g-[a-z]+\.js)$/;const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const STATIC=/^\/(index\.html|bruxas\.html|pinball\.html|pingpong\.html|cobrinha\.html|tetris\.html|forca\.html|style\.css|core\.js|g-[a-z]+\.js)$/;const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 function serve(res,url){const f=url==='/'?'/index.html':url;if(!STATIC.test(f)){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado');}const full=path.join(__dirname,f.slice(1));const body=fs.readFileSync(full);res.writeHead(200,{'Content-Type':MIME[path.extname(full)],'Cache-Control':'no-cache'});res.end(body);}
 function server(){return http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');try{
  if(req.method==='GET'&&url.pathname==='/favicon.ico'){res.writeHead(204);return res.end();}
