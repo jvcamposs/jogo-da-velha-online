@@ -44,7 +44,7 @@ games.stop={title:'Stop',min:2,max:12,create:n=>({n,letter:pickL(),round:1,phase
  bot(s,p){if(s.phase!=='answering'||s.answers[p]!==null)return null;if(!s.deadline&&Date.now()-s.t0<20000+(p*3700)%15000)return null;const L=stop.normalize(s.letter);const ans=stop.CATEGORIES.map(c=>{const pool=stop.dictionaries[c].filter(w=>stop.normalize(w).startsWith(L));return pool.length&&Math.random()<.85?pool[rnd(pool.length)]:'';});return [['submit',[ans]]];}};
 function close(s){s.detail=stop.detail(s.letter,s.answers);s.phase='review';s.deadline=null;}
 function review(s,p,i,j,st){if(p!==0)throw Error('Apenas o anfitrião valida respostas');if(s.phase!=='review')throw Error('Nada para validar');const e=s.detail[int(i)]&&s.detail[int(i)][int(j)];if(!e||!['pending','approved','rejected'].includes(e.status))throw Error('Resposta não validável');e.status=st;}
-for(const k of ['cubo','velha','naval','truco','poker','uno','domino','xadrez','dama','detetive','desenho'])games[k]=require('./'+k);
+for(const k of ['velha','naval','truco','poker','uno','domino','xadrez','dama','detetive','desenho'])games[k]=require('./'+k);
 const META={
  truco:{cat:'Cartas',ic:'♣',desc:'Truco Paulista: vira, manilhas, truco/seis/nove/doze e mão de 11. 1×1 ou 2×2.',def:4},
  poker:{cat:'Cartas',ic:'♠',desc:'Texas Hold\'em com 1.000 fichas, blinds, all-in e potes laterais.',def:6},
@@ -56,7 +56,6 @@ const META={
  tycoon:{cat:'Tabuleiro',ic:'$',desc:'Imóveis, construções, leilões, hipotecas, Detenção e negociações.',def:4},
  domino:{cat:'Tabuleiro',ic:'▥',desc:'Duplo-seis com batida, jogo trancado e pontuação até 100.',def:4},
  velha:{cat:'Tabuleiro',ic:'✕',desc:'O clássico, com placar de rodadas.'},
- cubo:{cat:'Estratégia',ic:'▦',desc:'Cubo 3D com giros animados. Sala individual ou corrida de até 10 jogadores: mesmo embaralhamento, 3 minutos para resolver.',def:1},
  naval:{cat:'Estratégia',ic:'⚓',desc:'Mapa 10×10, 7 navios, radar e frota reposicionável antes do início.'},
  detetive:{cat:'Estratégia',ic:'?',desc:'Dedução: cartas, sugestões, refutações e acusação final.',def:4},
  stop:{cat:'Festa',ic:'✎',desc:'Letra sorteada, 5 categorias, contagem regressiva e revisão.',def:4},
@@ -66,5 +65,4 @@ const META={
 for(const k of Object.keys(META)){const g=games[k];Object.assign(META[k],{id:k,title:g.title,min:g.min,max:g.max,bots:typeof g.bot==='function',sizes:g.sizes||null});}
 // Jogo individual (página própria, fichas virtuais locais)
 META.bruxas={id:'bruxas',cat:'Cassino',ic:'🎃',title:'Noite das Bruxas',desc:'Caça-níquel com 25 linhas, 3 acumulados, roleta e 3 minijogos de bônus. 1.000 fichas virtuais. Individual.',solo:true,href:'/bruxas.html',min:1,max:1,bots:false,sizes:null};
-META.pinball={id:'pinball',cat:'Arcade',ic:'◉',title:'Pinball',desc:'Três mesas — Meia-Noite, Vulcão e Galáxia Neon — com bumpers, alvos, multiplicador, multibola, sons e música. Individual.',solo:true,href:'/pinball.html',min:1,max:1,bots:false,sizes:null};
 module.exports={games,META};

@@ -7,7 +7,7 @@ const newCode=()=>{let c;do{c=Array.from({length:5},()=>ALPH[crypto.randomInt(AL
 const COLORS=['#e8574a','#7fd0e8','#f2c230','#7be26b','#c9a6ff','#ff9ec4','#ef8a2c','#59e0d6','#f4ecdc','#3a78c2','#e84393','#2ecc71','#ffd86b','#9b59d6','#1abc9c','#ff7b6b'];
 const BOTN=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika','Léo','Malu','Nina','Otto'];
 function bcast(r,o){const s=JSON.stringify(o);for(const p of r.players)if(p.ws&&p.ws.open&&(p.ws.buffered()<256*1024))p.ws.send(s);}
-function roomMsg(r){return {t:'room',code:r.code,game:r.game,phase:r.phase,host:r.host,min:r.G.min,max:r.G.max,players:r.players.map(p=>({id:p.id,name:p.name,bot:!!p.bot,online:p.bot||!!(p.ws&&p.ws.open),color:p.color}))};}
+function roomMsg(r){return {t:'room',code:r.code,game:r.game,phase:r.phase,host:r.host,opts:r.opts||{},min:r.G.min,max:r.G.max,players:r.players.map(p=>({id:p.id,name:p.name,bot:!!p.bot,online:p.bot||!!(p.ws&&p.ws.open),color:p.color}))};}
 const sync=r=>bcast(r,roomMsg(r));
 /* ======================= PING PONG ======================= */
 const PP={W:960,H:540,TX:60,TY:50,TW:840,TH:440,PH:96,PW:14};
@@ -36,8 +36,8 @@ const tetris={min:2,max:6,bots:false,
  tick(r){},snap(r){const g=r.g;if(!g.dirty&&(r.n=(r.n||0)+1)%15)return null;g.dirty=false;return {t:'s',st:g.st};},every:2};
 /* ======================= PINBALL DUELO ======================= */
 const pinball={min:2,max:2,bots:false,
- start(r){const now=Date.now();r.g={startAt:now+3500,endAt:now+3500+180000,st:{}};for(const p of r.players)r.g.st[p.id]={sc:0};bcast(r,{t:'go',in:3500,dur:180000});},
- input(r,p,m){const g=r.g;if(!g||r.phase!=='play')return;if(m.k==='st'){const st=g.st[p.id]||(g.st[p.id]={});st.sc=Math.max(0,Math.floor(Number(m.sc)||0));const o={t:'opp',id:p.id,sc:st.sc,bx:m.bx,by:m.by,f:m.f,l:m.l,mu:m.mu,bf:m.bf,ev:m.ev};for(const q of r.players)if(q!==p&&q.ws)q.ws.send(o);}},
+ start(r){const now=Date.now(),DUR=Number(process.env.MAISON_PIN_MS)||180000;r.g={startAt:now+3500,endAt:now+3500+DUR,st:{}};for(const p of r.players)r.g.st[p.id]={sc:0};bcast(r,{t:'go',in:3500,dur:DUR,map:String((r.opts||{}).map||'meia')});},
+ input(r,p,m){const g=r.g;if(!g||r.phase!=='play')return;if(m.k==='st'){const st=g.st[p.id]||(g.st[p.id]={});st.sc=Math.max(0,Math.floor(Number(m.sc)||0));const o={t:'opp',id:p.id,sc:st.sc,bx:m.bx,by:m.by,f:m.f,l:m.l,mu:m.mu,bf:m.bf,dr:m.dr,bl:Array.isArray(m.bl)?m.bl.slice(0,3):undefined};for(const q of r.players)if(q!==p&&q.ws)q.ws.send(o);}},
  tick(r){const g=r.g;if(r.phase==='play'&&Date.now()>=g.endAt+800){r.phase='over';let best=-1,w=null,tie=false;for(const p of r.players){const s=(g.st[p.id]||{}).sc||0;if(s>best){best=s;w=p.id;tie=false;}else if(s===best)tie=true;}g.winner=tie?null:w;bcast(r,{t:'over',winner:g.winner,scores:Object.fromEntries(r.players.map(p=>[p.id,(g.st[p.id]||{}).sc||0]))});sync(r);}},
  snap(){return null;},every:30};
 /* ======================= SERPENTES.IO ======================= */
@@ -93,6 +93,7 @@ function onConn(ws){let me=null,room=null;
     p={id:'p'+crypto.randomBytes(4).toString('hex'),token:crypto.randomBytes(12).toString('hex'),name:clean(m.name),ws,color:COLORS[r.players.length%COLORS.length]};r.players.push(p);if(!r.host)r.host=p.id;if(r.G.join)r.G.join(r,p);}
    me=p;room=r;r.touched=Date.now();ws.send({t:'welcome',code:r.code,token:p.token,you:p.id});sync(r);return;}
   if(!me||!room)return;room.touched=Date.now();const r=room;
+  if(m.t==='opt'){if(me.id===r.host&&r.phase!=='play'&&r.game==='pinball'&&/^[a-z]{3,12}$/.test(String(m.map||''))){r.opts=Object.assign(r.opts||{},{map:m.map});sync(r);}return;}
   if(m.t==='bot'){if(me.id!==r.host||r.phase!=='lobby'||!r.G.bots)return;if(r.players.length>=r.G.max)return ws.send({t:'err',m:'Sala cheia'});addBot(r);sync(r);return;}
   if(m.t==='kick'){if(me.id!==r.host||r.phase!=='lobby')return;r.players=r.players.filter(x=>!(x.bot&&x.id===m.id));sync(r);return;}
   if(m.t==='start'||m.t==='again'){if(me.id!==r.host)return ws.send({t:'err',m:'Só o anfitrião inicia'});if(r.phase==='play'&&!r.G.open)return;

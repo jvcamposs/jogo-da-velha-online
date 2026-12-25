@@ -34,12 +34,20 @@ Object.assign(META.sinuca,{title:'Sinuca',min:2,max:10,def:2,bots:true,sizes:nul
 /* ---------- Forca online ---------- */
 games.forca=require('./forcaon');
 META.forca={id:'forca',cat:'Festa',ic:'✎',title:'Forca online',desc:'2 a 8 jogadores em turnos: letra certa pontua e mantém a vez; chute a palavra para ganhar bônus. 5 rodadas.',min:2,max:8,def:4,bots:true,sizes:null};
+/* ---------- Lig 4 · General · Reversi · Memória · 21 (jogos-mesa.js) ---------- */
+const mesa=require('./jogos-mesa');Object.assign(games,mesa.games);for(const [k,m] of Object.entries(mesa.META))META[k]={...m,title:mesa.games[k].title};
+/* ---------- Cubo Mágico: Solo e Multiplayer (duas entradas no menu) ---------- */
+games.cubo=require('./cubo');
+META.cubo={id:'cubo',cat:'Estratégia',ic:'▦',title:'Cubo Mágico',desc:'Cubo 3D: arraste as peças para girar as camadas. 3 minutos para resolver.',min:1,max:10,bots:true,sizes:null,def:1,flexStart:true,
+ variants:[
+  {key:'solo',title:'Cubo Mágico · Solo',tag:'Individual · 1 jogador',desc:'Resolva o cubo sozinho em até 3 minutos e bata o seu recorde. Não precisa de convidados.',players:1,bots:false,btn:'Jogar solo'},
+  {key:'multi',title:'Cubo Mágico · Multiplayer',tag:'Online · 2 a 10 jogadores',desc:'Crie uma sala, envie o código e comecem juntos: todos recebem o mesmo embaralhamento. O anfitrião pode iniciar antes de encher.',min:2,max:10,def:4,bots:true,btn:'Criar sala multiplayer'}]};
 /* ---------- Arcade e Ao vivo (páginas próprias em /a/) ---------- */
 const page=(id,cat,ic,title,desc,tag)=>({id:'pg-'+id,cat,ic,title,desc,solo:true,href:'/a/'+id+'.html',tag,min:1,max:1,bots:false,sizes:null});
 Object.assign(META,{
  'pg-slither':page('slither','Ao vivo','◉','Serpentes.io','Arena online no estilo slither: coma orbes, acelere e faça os outros baterem em você. Até 16 jogadores + CPUs.','online · até 16'),
  'pg-tetris':page('tetris','Ao vivo','▦','Tetris Batalha','Solo ou batalha online até 6: linhas limpas viram lixo na tela dos adversários. Último de pé vence.','solo · online até 6'),
- 'pg-pinball':page('pinball','Ao vivo','☾','Pinball Meia-Noite','Solo ou duelo ao vivo: duas mesas na tela, 3 minutos, vence quem fizer mais pontos.','solo · duelo online'),
+ 'pg-pinball':page('pinball','Ao vivo','☾','Pinball','Três mesas — Meia-Noite, Vulcão e Galáxia Neon. Jogue solo ou em duelo ao vivo de 3 minutos, com as duas mesas na tela.','solo · duelo online'),
  'pg-pingpong':page('pingpong','Ao vivo','🏓','Ping Pong','Online 1×1 em tempo real, contra a CPU (3 níveis) ou 2 jogadores no mesmo aparelho.','online · CPU · local'),
  'pg-pacman':page('pacman','Arcade','ᗧ','Come-Come','Labirinto clássico: pastilhas, 4 fantasmas com personalidades, energizadores, frutas e fases.','1 jogador'),
  'pg-cobrinha':page('cobrinha','Arcade','🐍','Cobrinha','Maçã dourada, gemas bônus, obstáculos por fase e velocidade crescente.','1 jogador'),

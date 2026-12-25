@@ -1,8 +1,8 @@
 {
   "name": "maison-game-club",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
-  "description": "MAISON: mesas multiplayer, arenas ao vivo (Serpentes.io, Tetris Batalha, Ping Pong, Pinball duelo), arcade (Come-Come, Cobrinha, Forca) e Noite das Bruxas",
+  "description": "MAISON: mesas multiplayer, arenas ao vivo (Serpentes.io, Tetris Batalha, Ping Pong, Pinball 3 mesas e duelo), arcade (Come-Come, Cobrinha, Forca) e Noite das Bruxas e Cubo Mágico",
   "main": "server.js",
   "scripts": { "start": "node server.js", "test": "node test.js" },
   "engines": { "node": ">=18" },

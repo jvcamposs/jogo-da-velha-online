@@ -36,7 +36,4 @@ for(const [id,G] of Object.entries(M.games)){if(id==='sinuca'||id==='forca')cont
   if(over&&!st.over)snd.win();else if(v.turn===v.you&&st.turn!==v.you)snd.you();else snd.move();st.ver=v.version;st.turn=v.turn;st.over=over;}
  if(s&&s.autoNext!=null){const b=document.querySelector('#notice [data-a="next"]');if(b){const end=Date.now()+s.autoNext;b.dataset.end=end;b.textContent=b.textContent.replace(/\s*\(.*\)$/,'')+` (auto em ${Math.ceil(s.autoNext/1000)}s)`;}}}catch(e){}return r;};}
 setInterval(()=>{const b=document.querySelector('#notice [data-a="next"][data-end]');if(b){const r=Math.max(0,Math.ceil((b.dataset.end-Date.now())/1000));b.textContent=b.textContent.replace(/\(auto em \d+s\)/,`(auto em ${r}s)`);}},500);
-/* ---------- etiquetas dos cards de páginas próprias ---------- */
-const fixTags=()=>{document.querySelectorAll('#games .game.solo').forEach(card=>{const a=card.querySelector('a[href]');if(!a)return;const m=(S.meta||[]).find(x=>x.href===a.getAttribute('href'));const t=card.querySelector('.tag');if(m&&t&&m.tag&&!t.dataset.fx){t.dataset.fx=1;t.textContent=m.cat+' · '+m.tag;}});};
-new MutationObserver(fixTags).observe($('games'),{childList:true});
 })();
