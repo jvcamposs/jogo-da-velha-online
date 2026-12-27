@@ -1,6 +1,6 @@
 'use strict';
 // Extensões do MAISON sem alterar games.js:
-//  - Sinuca 2 a 10 jogadores · Forca online · avanço automático de rodada · catálogo de Arcade/Ao vivo
+// - Sinuca 2 a 10 jogadores · Forca online · avanço automático de rodada · catálogo de Arcade/Ao vivo
 const {games,META}=require('./games');
 const sp=require('./sinuca-pro');
 /* ---------- avanço automático de mão/rodada ---------- */
@@ -51,6 +51,7 @@ Object.assign(META,{
  'pg-pingpong':page('pingpong','Ao vivo','🏓','Ping Pong','Online 1×1 em tempo real, contra a CPU (3 níveis) ou 2 jogadores no mesmo aparelho.','online · CPU · local'),
  'pg-pacman':page('pacman','Arcade','ᗧ','Come-Come','Labirinto clássico: pastilhas, 4 fantasmas com personalidades, energizadores, frutas e fases.','1 jogador'),
  'pg-cobrinha':page('cobrinha','Arcade','🐍','Cobrinha','Maçã dourada, gemas bônus, obstáculos por fase e velocidade crescente.','1 jogador'),
- 'pg-forca':page('forca','Arcade','✎','Forca (solo/dupla)','Mais de 180 palavras em 8 categorias e modo dupla no mesmo aparelho. Para jogar online, use a Forca online.','solo · dupla local')});
+ 'pg-forca':page('forca','Arcade','✎','Forca (solo/dupla)','Mais de 180 palavras em 8 categorias e modo dupla no mesmo aparelho. Para jogar online, use a Forca online.','solo · dupla local'),
+ 'pg-corrida':page('corrida','Ao vivo','🏁','Midnight Rush','Corrida noturna pela cidade: até 10 pilotos online, 6 carros, checkpoints ou circuito de 2 voltas. Dá para completar com pilotos virtuais.','online · até 10')});
 if(META.bruxas)META.bruxas.tag='individual';
 module.exports={games,META};
