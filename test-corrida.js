@@ -1,37 +1,41 @@
 'use strict';
-// Testes do Midnight Rush: sala, limite de 10, virtuais, validação de checkpoints, chegada e resultado.
-// Uso: node test-corrida.js  (sobe um servidor HTTP temporário com o módulo corrida.js)
-const http=require('http'),assert=require('assert');const corrida=require('./corrida');const {CELL}=corrida._;
-const srv=http.createServer((q,r)=>{r.end('ok');});
-srv.on('upgrade',(req,s)=>{if(req.url!=='/ws')s.destroy();else{s.end();}}); // imita o /ws existente do MAISON
-corrida.attach(srv);
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function client(port){const ws=new WebSocket('ws://127.0.0.1:'+port+'/corrida-ws');const c={ws,msgs:[],last:{},send:m=>ws.send(JSON.stringify(m)),wait:async(t,ms=5000)=>{const t0=Date.now();while(Date.now()-t0<ms){const i=c.msgs.findIndex(m=>m.t===t);if(i>=0)return c.msgs.splice(i,1)[0];await sleep(20);}throw Error('timeout '+t);}};
- ws.onmessage=e=>{const m=JSON.parse(e.data);c.last[m.t]=m;if(m.t!=='s')c.msgs.push(m);};return new Promise(r=>ws.onopen=()=>r(c));}
-let fail=0;const ok=m=>console.log('  ✔ '+m),bad=(m,e)=>{fail++;console.log('  ✘ '+m+' -> '+(e&&e.stack||e));};
-srv.listen(0,async()=>{const port=srv.address().port;console.log('Midnight Rush:');
- try{
-  const a=await client(port);a.send({t:'hello',name:'Ana'});const wa=await a.wait('welcome');assert(/^[A-Z0-9]{5}$/.test(wa.code));
-  for(let i=0;i<8;i++)a.send({t:'bot'});await sleep(150);
-  const b=await client(port);b.send({t:'hello',name:'Beto',code:wa.code});await b.wait('welcome');
-  a.send({t:'bot'});await sleep(150);assert.equal(a.last.room.players.length,10);
-  const c=await client(port);c.send({t:'hello',name:'Cris',code:wa.code});const e=await c.wait('err');assert(/cheia/.test(e.m));ok('sala com 10 pilotos (2 humanos + 8 virtuais) e 11º recusado');
-  b.send({t:'start'});await sleep(150);assert.equal(a.last.room.phase,'lobby');ok('só o anfitrião larga');
-  b.send({t:'car',car:'muscle',color:'#e8293b'});await sleep(100);assert.equal(a.last.room.players.find(p=>p.name==='Beto').car,'muscle');ok('escolha de carro e cor sincronizada');
-  a.send({t:'start'});const go=await b.wait('go');assert.equal(go.grid.length,10);assert(go.route.cps.length===7);ok('largada: grade com 10 carros e rota de 7 checkpoints');
-  const r=go.route;const me=go.grid.find(g=>g.id===b.last.welcome?.you)||go.grid.find(g=>!g.id.startsWith('b')&&g.id!==a.last.welcome.you);
-  await sleep(go.startAt-go.serverNow+100);
-  // checkpoint longe demais é recusado
-  b.send({t:'st',x:me.x,z:me.z,yaw:0,v:0});await sleep(80);b.send({t:'cp',i:0});const no=await b.wait('cpno');assert.equal(no.i,0);ok('checkpoint fora do lugar é recusado pelo servidor');
-  // teletransporte é ignorado
-  const [cx,cz]=[r.cps[0][0]*CELL,r.cps[0][1]*CELL];b.send({t:'st',x:cx,z:cz,yaw:0,v:50});await sleep(80);b.send({t:'cp',i:0});await sleep(150);assert(!b.msgs.some(m=>m.t==='cpok'),'teleporte não deveria valer');ok('teletransporte ignorado');
-  // dirigir de forma plausível pelos checkpoints
-  let x=me.x,z=me.z;const drive=async(tx,tz)=>{while(Math.hypot(tx-x,tz-z)>1){const d=Math.hypot(tx-x,tz-z),s=Math.min(d,5);x+=(tx-x)/d*s;z+=(tz-z)/d*s;b.send({t:'st',x,z,yaw:0,v:60});await sleep(55);}};
-  let cur=r.start;await drive(cur[0]*CELL,cur[1]*CELL);
-  for(let i=0;i<r.cps.length;i++){const cp=r.cps[i];await drive(cp[0]*CELL,cur[1]*CELL);await drive(cp[0]*CELL,cp[1]*CELL);cur=cp;b.send({t:'cp',i});const k=await b.wait('cpok');assert.equal(k.i,i+1);}
-  const fin=await b.wait('fin',3000);assert(fin.time>0);ok('humano completa 7 checkpoints e recebe a chegada ('+fin.pos+'º)');
-  const over=await a.wait('over',70000);assert.equal(over.results.length,10);assert(over.results.filter(p=>p.time!=null).length>=2);ok('corrida termina com resultado de 10 pilotos ('+over.results.filter(p=>p.time!=null).length+' completaram)');
-  a.send({t:'lobby'});await sleep(120);assert.equal(b.last.room.phase,'lobby');a.send({t:'mode',mode:'circuito'});await sleep(80);a.send({t:'start'});const go2=await b.wait('go');assert.equal(go2.route.laps,2);assert.deepEqual(go2.route.cps.at(-1),go2.route.start);ok('revanche em modo circuito (2 voltas)');
-  for(const k of [a,b,c])k.ws.close();
- }catch(e){bad('fluxo',e);}
- console.log(fail?fail+' falha(s)':'Todos os testes da corrida passaram');srv.close();process.exit(fail?1:0);});
+// Testes do NEON RUSH: node test-corrida.js
+const assert=require('node:assert');const http=require('node:http');
+const Core=require('./a/corrida-pistas.js');const corrida=require('./corrida');
+let ok=0;const t=(n,f)=>{f();ok++;console.log('✓',n);};
+// relógio controlado
+let NOW=1e6;const now=()=>NOW;
+function mk(){const r=new Core.Room('TESTE',{map:'centro',now});return r;}
+const inbox=()=>{const a=[];const f=m=>a.push(m);f.a=a;f.last=t=>[...a].reverse().find(m=>m.t===t);return f;};
+t('pistas geradas e válidas',()=>{for(const m of Core.MAPS){const T=Core.buildTrack(m.id);assert(T.n>300&&T.L>1500,m.id);const q=Core.at(T,100,2);const l=Core.locate(T,q.x,q.z,-1);assert(Math.abs(l.along-100)<1.5&&Math.abs(l.lat-2)<.5,m.id);}});
+t('tráfego determinístico',()=>{const T=Core.buildTrack('rodovia');const a=Core.trafficAt(T,T.traffic[3],12.5),b=Core.trafficAt(T,T.traffic[3],12.5);assert.deepStrictEqual(a,b);});
+t('sala: entrada, cores únicas, limite 10',()=>{const r=mk();const ps=[];for(let i=0;i<10;i++)ps.push(r.add({name:'P'+i,color:0},inbox()));assert.equal(new Set(ps.map(p=>p.color)).size,10);assert.throws(()=>r.add({name:'X'},inbox()),/cheia/);});
+t('largada com bots completando 10 e corrida até o fim',()=>{const r=mk();const a=inbox(),b=inbox();const pa=r.add({name:'Ana'},a),pb=r.add({name:'Beto'},b);
+ r.handle(pb,{t:'start'});assert.equal(r.phase,'lobby','não-host não inicia');
+ r.handle(pa,{t:'set',ready:true});assert.equal(r.phase,'lobby');r.handle(pb,{t:'set',ready:true});assert.equal(r.phase,'countdown');
+ const go=a.last('go');assert.equal(go.ents.length,10);assert.equal(go.ents.filter(e=>!e.human).length,8);
+ NOW+=4300;r.tick();assert.equal(r.phase,'race');
+ const T=r.race.T;const ea=r.race.ents.find(e=>e.id===pa.id);let P=ea.P;
+ // Ana dirige pela linha central a 60 m/s; Beto fica parado
+ let guard=0;while(r.phase==='race'&&guard++<20000){NOW+=50;P+=3;const q=Core.at(T,P,0);if(!ea.fin)r.handle(pa,{t:'st',x:q.x,y:q.y,z:q.z,h:q.h,v:60,n:.5});r.tick();}
+ assert(a.last('fin'),'Ana terminou');assert.equal(a.a.filter(m=>m.t==='cp').length,3*Core.CP);
+ const res=a.last('res');assert(res&&res.list.length===10);assert.equal(res.list.find(x=>x.id===pa.id).place,1);assert.equal(r.phase,'results');
+ r.handle(pa,{t:'again'});assert.equal(r.phase,'lobby');});
+t('anti-trapaça: teletransporte rejeitado, R (reposicionar) aceito',()=>{const r=mk();const a=inbox();const pa=r.add({name:'Ana'},a);r.handle(pa,{t:'start'});NOW+=4300;r.tick();
+ const e=r.race.ents.find(e=>e.id===pa.id);const T=r.race.T;const far=Core.at(T,900,0);NOW+=50;r.handle(pa,{t:'st',x:far.x,y:0,z:far.z,h:0,v:50});
+ assert(a.last('fix'),'recebeu correção');assert(e.P<0);const q=Core.at(T,e.P,0);NOW+=50;r.handle(pa,{t:'st',x:q.x,z:q.z,y:q.y,h:q.h,v:0,r:1});assert(Math.abs(e.lat)<.5);});
+t('queda: vira bot e retoma com o mesmo token',()=>{const r=mk();const a=inbox(),b=inbox();const pa=r.add({name:'Ana'},a);r.add({name:'Beto'},b);r.handle(pa,{t:'start'});NOW+=4300;r.tick();
+ const e=r.race.ents.find(e=>e.id===pa.id);r.disconnect(pa);assert.equal(e.ctrl,'bot');for(let i=0;i<40;i++){NOW+=50;r.tick();}assert(e.P>-5,'bot assumiu e andou');
+ const a2=inbox();r.resume(pa.token,a2);assert.equal(e.ctrl,'human');assert(a2.last('go')&&a2.last('take'));});
+// WebSocket real
+(async()=>{const srv=http.createServer((q,s)=>s.end('ok'));let other=0;srv.on('upgrade',(q,s)=>{other++;s.destroy();});corrida.attach(srv);await new Promise(r=>srv.listen(0,r));const port=srv.address().port;
+ const open=()=>new Promise((res,rej)=>{const w=new WebSocket('ws://127.0.0.1:'+port+'/corrida-ws');w.msgs=[];w.onmessage=e=>w.msgs.push(JSON.parse(e.data));w.onopen=()=>res(w);w.onerror=rej;});
+ const wait=(w,tp,ms=6000)=>new Promise((res,rej)=>{const t0=Date.now();const iv=setInterval(()=>{const m=w.msgs.find(m=>m.t===tp);if(m){clearInterval(iv);res(m);}else if(Date.now()-t0>ms){clearInterval(iv);rej(Error('sem '+tp));}},20);});
+ const a=await open();a.send(JSON.stringify({t:'create',name:'Ana',map:'gelo',mode:'sprint'}));const h=await wait(a,'hello');
+ const b=await open();b.send(JSON.stringify({t:'join',code:h.code.toLowerCase(),name:'Beto'}));await wait(b,'hello');
+ a.send(JSON.stringify({t:'start'}));const go=await wait(b,'go');assert.equal(go.map,'gelo');assert.equal(go.ents.length,10);
+ const s=await wait(a,'s',8000);assert.equal(s.c.length,10);
+ // outro caminho continua indo para os listeners antigos
+ await new Promise(r=>{const w=new WebSocket('ws://127.0.0.1:'+port+'/ws');w.onerror=w.onclose=()=>r();});assert.equal(other,1);
+ ok++;console.log('✓ WebSocket /corrida-ws ponta a ponta e /ws preservado');a.close();b.close();srv.close();console.log(`\n${ok} testes OK`);process.exit(0);
+})().catch(e=>{console.error('✗',e);process.exit(1);});

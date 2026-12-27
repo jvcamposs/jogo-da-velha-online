@@ -52,6 +52,6 @@ Object.assign(META,{
  'pg-pacman':page('pacman','Arcade','ᗧ','Come-Come','Labirinto clássico: pastilhas, 4 fantasmas com personalidades, energizadores, frutas e fases.','1 jogador'),
  'pg-cobrinha':page('cobrinha','Arcade','🐍','Cobrinha','Maçã dourada, gemas bônus, obstáculos por fase e velocidade crescente.','1 jogador'),
  'pg-forca':page('forca','Arcade','✎','Forca (solo/dupla)','Mais de 180 palavras em 8 categorias e modo dupla no mesmo aparelho. Para jogar online, use a Forca online.','solo · dupla local'),
- 'pg-corrida':page('corrida','Ao vivo','🏁','Midnight Rush','Corrida noturna pela cidade: até 10 pilotos online, 6 carros, checkpoints ou circuito de 2 voltas. Dá para completar com pilotos virtuais.','online · até 10')});
+ 'pg-corrida':page('corrida','Ao vivo','🏁','Neon Rush','Racha de rua arcade 3D: 6 mapas (cidade, rodovia, gelo, terra, porto e serra), nitro, drift e tráfego. Até 10 pilotos online ou solo contra bots.','online · até 10 · solo')});
 if(META.bruxas)META.bruxas.tag='individual';
 module.exports={games,META};
