@@ -7,7 +7,7 @@ let ok=0;const t=(n,f)=>{f();ok++;console.log('✓',n);};
 let NOW=1e6;const now=()=>NOW;
 function mk(){const r=new Core.Room('TESTE',{map:'centro',now});return r;}
 const inbox=()=>{const a=[];const f=m=>a.push(m);f.a=a;f.last=t=>[...a].reverse().find(m=>m.t===t);return f;};
-t('pistas geradas e válidas',()=>{for(const m of Core.MAPS){const T=Core.buildTrack(m.id);assert(T.n>300&&T.L>1500,m.id);const q=Core.at(T,100,2);const l=Core.locate(T,q.x,q.z,-1);assert(Math.abs(l.along-100)<1.5&&Math.abs(l.lat-2)<.5,m.id);}});
+t('pistas geradas e válidas',()=>{for(const m of Core.MAPS.filter(m=>!m.open)){const T=Core.buildTrack(m.id);assert(T.n>300&&T.L>1500,m.id);const q=Core.at(T,100,2);const l=Core.locate(T,q.x,q.z,-1);assert(Math.abs(l.along-100)<1.5&&Math.abs(l.lat-2)<.5,m.id);}});
 t('tráfego determinístico',()=>{const T=Core.buildTrack('rodovia');const a=Core.trafficAt(T,T.traffic[3],12.5),b=Core.trafficAt(T,T.traffic[3],12.5);assert.deepStrictEqual(a,b);});
 t('sala: entrada, cores únicas, limite 10',()=>{const r=mk();const ps=[];for(let i=0;i<10;i++)ps.push(r.add({name:'P'+i,color:0},inbox()));assert.equal(new Set(ps.map(p=>p.color)).size,10);assert.throws(()=>r.add({name:'X'},inbox()),/cheia/);});
 t('largada com bots completando 10 e corrida até o fim',()=>{const r=mk();const a=inbox(),b=inbox();const pa=r.add({name:'Ana'},a),pb=r.add({name:'Beto'},b);
@@ -43,6 +43,25 @@ t('regressao: carro nao anda pra tras no comeco (contagem regressiva)',()=>{
  const r=mk();const a=inbox();const pa=r.add({name:'Ana'},a);r.handle(pa,{t:'start'});assert.equal(r.phase,'countdown');
  const P0=r.race.ents.map(e=>e.P);for(let i=0;i<60;i++){NOW+=50;r.tick();}
  assert.deepStrictEqual(r.race.ents.map(e=>e.P),P0,'grid parado na contagem');});
+
+
+t('cidade aberta: grade, checkpoints, bots navegam e terminam',()=>{
+ const T=Core.buildTrack('cidade');assert(T.open&&T.buildings.length>80&&T.colliders.length>80);
+ assert(Core.streetDist(0,0)<0&&Core.streetDist(60,60)>20,'rua vs quarteirao');
+ assert(Core.cityRoute(0,330,240,-360).length>=5,'rota BFS');
+ let NOW2=NOW;const r=new Core.Room('CID',{map:'cidade',mode:'sprint',now:()=>NOW2});
+ const a=inbox();const pa=r.add({name:'Ana'},a);r.handle(pa,{t:'start'});
+ const go=a.last('go');assert(go.open&&go.totalCp===6&&go.ents.length===10);
+ NOW2+=4300;r.tick();assert.equal(r.phase,'race');
+ // Ana teletransporta: rejeitado; dirige ate cada checkpoint em linha reta valida
+ const ea=r.race.ents.find(e=>e.id===pa.id);NOW2+=50;r.handle(pa,{t:'st',x:300,z:-300,y:0,h:0,v:50});assert(a.last('fix'),'teleporte rejeitado na cidade');
+ let guard=0;while(r.phase==='race'&&guard++<30000){NOW2+=50;
+  if(!ea.fin){const cp=Core.CITY.cps[Math.min(ea.cps,5)];const dx=cp[0]-ea.x,dz=cp[1]-ea.z,d=Math.hypot(dx,dz)||1;
+   const step=Math.min(3,d);r.handle(pa,{t:'st',x:ea.x+dx/d*step,z:ea.z+dz/d*step,y:0,h:Math.atan2(dx,dz),v:60,n:.5});}
+  r.tick();}
+ assert(a.last('fin'),'Ana terminou a cidade');assert.equal(a.a.filter(m=>m.t==='cp').length,6);
+ const bots=r.race.ents.filter(e=>!e.human);assert(bots.every(e=>e.cps>=3),'bots avancaram: '+bots.map(e=>e.cps));
+ assert.equal(r.phase,'results');});
 
 // WebSocket real
 (async()=>{const srv=http.createServer((q,s)=>s.end('ok'));let other=0;srv.on('upgrade',(q,s)=>{other++;s.destroy();});corrida.attach(srv);await new Promise(r=>srv.listen(0,r));const port=srv.address().port;
