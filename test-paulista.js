@@ -29,6 +29,10 @@ function client(port){
   assert.equal(page.status,200,'/a/paulista.html 200');
   const html=await page.text();
   assert(html.includes('JOGO DA PAULISTA')&&html.includes('three-r160.js'),'página do jogo com Three.js local');
+  assert(html.includes('id="wheel"')&&html.includes('id="gasBtn"')&&html.includes('id="brakeBtn"'),
+   'controles mobile: volante + acelerar + freio/ré');
+  assert(html.includes('-webkit-touch-callout:none')&&html.includes('-webkit-user-select:none')&&
+   html.includes('contextmenu'),'sem menu Copiar do iOS ao segurar os controles');
   console.log('  ✔ HTTP: /health, card pg-paulista em /api/games, /a/paulista.html 200');
 
   // Sala Só motos: anfitrião pede hatch, servidor força moto
@@ -104,12 +108,43 @@ function client(port){
    console.log('  ✔ calçada: limite físico, parado sem multa, em movimento multa');
   }
 
+  // Recolocar preso na ciclofaixa (playtest do João): sai para faixa válida e anda
+  {
+   const P=require('./paulista');
+   const room=P._.newRoom();room.mode='carros';room.bots=0;
+   const pl=P._.addPlayer(room,null,'João','hatch','#c93135');
+   P._.spawn(room);room.phase='race';room.goAt=Date.now()-1000;
+   pl.x=-12.8;pl.speed=0;pl.progress=300;pl.heading=.4;pl.keys={}; // preso na ciclofaixa
+   const done=P._.resetPlayer(room,pl);
+   assert(P.ROAD_LANES.includes(done.x),'recolocou em faixa de rolamento: x='+done.x);
+   assert(Math.abs(done.x)<=9&&done.speed>0&&done.shieldMs>0,'faixa válida, velocidade segura e escudo');
+   assert.equal(pl.heading,0,'alinhado ao sentido da via');
+   assert.equal(P._.applyEvent(room,pl,'crash'),null,'escudo barra colisão imediata pós-reset');
+   const prog0=pl.progress;pl.keys={gas:true,steer:0};
+   for(let i=0;i<40;i++)P._.step(room,0.05);
+   assert(pl.progress>prog0+5&&pl.speed>5,'consegue acelerar e sair depois do reset');
+   // repetidas vezes, também da calçada/prédio
+   pl.x=12.8;pl.speed=0;const done2=P._.resetPlayer(room,pl);
+   assert(P.ROAD_LANES.includes(done2.x),'reset repetido da calçada: x='+done2.x);
+   // direção analógica do volante + ré no botão de freio
+   pl.x=0;pl.speed=10;pl.keys={gas:true,steer:1};
+   for(let i=0;i<20;i++)P._.step(room,0.05);
+   assert(pl.x>1.5,'volante analógico vira proporcional: x='+pl.x.toFixed(2));
+   pl.speed=0;const progR=pl.progress;pl.keys={brake:true,steer:0};
+   for(let i=0;i<40;i++)P._.step(room,0.05);
+   assert(pl.speed<0&&pl.progress<progR,'freio parado engata a ré');
+   console.log('  ✔ recolocar da ciclofaixa/calçada, escudo, volante analógico e ré');
+  }
+
   // Solo contra bots
   const c=await client(port);
   c.send({t:'solo',name:'Solo',vehicle:'taxi',color:'#e9bb45',mode:'carros',traffic:'leve',bots:5});
   const startSolo=await c.waitFor(m=>m.t==='start');
   assert.equal(startSolo.players.length,6,'solo com 5 bots');
   assert(startSolo.players.every(p=>p.vehicle!=='moto'),'solo Só carros sem moto');
+  c.send({t:'reset'});
+  const resetDone=await c.waitFor(m=>m.t==='resetDone');
+  assert([-9,-6,-3,0,3,6,9].includes(resetDone.x),'servidor confirma reset em faixa válida: x='+resetDone.x);
   console.log('  ✔ modo solo contra bots');
 
   a.ws.close();b.ws.close();c.ws.close();

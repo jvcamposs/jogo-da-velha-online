@@ -22,6 +22,11 @@ const COLORS=['#c93135','#254bb9','#e9bb45','#ededed','#262d39','#3b928c','#e07b
 const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika'];
 const TRAFFIC=['leve','pesado','travada'];
 const MODES=['carros','motos','misto'];
+// Faixas de rolamento da avenida. Ciclofaixa fica em x≈-13, calçadas |x|>11,5:
+// recolocar NUNCA pode mirar nesses x (era o bug do playtest: preso na ciclofaixa,
+// o reset antigo escolhia a 'faixa' mais próxima sem validar/confirmar e sem tirar
+// o carro de lá de forma perceptível).
+const ROAD_LANES=[-9,-6,-3,0,3,6,9];
 const EVENT_RULES={
  near:    {points:100, minGap:900,  cap:80, minSpeed:8},
  corridor:{points:150, minGap:900,  cap:80, minSpeed:8},
@@ -62,7 +67,7 @@ function addPlayer(r,conn,name,vehicle,color){
  const p={id:crypto.randomBytes(4).toString('hex'),name:cleanName(name),bot:false,conn,
   vehicle:forceVehicle(r,vehicle),color:cleanColor(color),ready:false,
   x:0,progress:0,speed:0,heading:0,score:0,combo:0,comboAt:0,finished:false,finishTime:null,
-  keys:{},events:{},sidewalkT:0,skill:1};
+  keys:{},events:{},sidewalkT:0,skill:1,shieldUntil:0};
  r.players.push(p);if(!r.host)r.host=p.id;
  if(conn){conn.room=r;conn.player=p;send(conn,{t:'welcome',id:p.id,code:r.code});}
  return p;
@@ -76,7 +81,7 @@ function fillBots(r){
   const p={id:'b'+i+'-'+crypto.randomBytes(2).toString('hex'),name:BOTNAMES[i%BOTNAMES.length]+' (CPU)',
    bot:true,conn:null,vehicle:pool[i%pool.length],color:COLORS[(i+2)%COLORS.length],ready:true,
    x:0,progress:0,speed:0,heading:0,score:0,combo:0,comboAt:0,finished:false,finishTime:null,
-   keys:{},events:{},sidewalkT:0,skill:.8+Math.random()*.25,phase:Math.random()*10,botEventAt:0};
+   keys:{},events:{},sidewalkT:0,shieldUntil:0,skill:.8+Math.random()*.25,phase:Math.random()*10,botEventAt:0};
   r.players.push(p);i++;
  }
 }
@@ -85,7 +90,7 @@ function spawn(r){
  r.phase='countdown';r.goAt=Date.now()+4000;r.seed=crypto.randomInt(1,2**31);r.results=null;
  r.players.forEach((p,i)=>{
   p.x=(i%3-1)*3.4;p.progress=-Math.floor(i/3)*8;p.speed=0;p.heading=0;p.score=0;
-  p.combo=0;p.comboAt=0;p.finished=false;p.finishTime=null;p.keys={};p.events={};p.sidewalkT=0;
+  p.combo=0;p.comboAt=0;p.finished=false;p.finishTime=null;p.keys={};p.events={};p.sidewalkT=0;p.shieldUntil=0;
  });
  bc(r,{t:'start',goAt:r.goAt,seed:r.seed,traffic:r.traffic,mode:r.mode,total:TOTAL,limit:LIMIT,
   players:r.players.map(p=>({id:p.id,name:p.name,vehicle:p.vehicle,color:p.color,bot:p.bot,x:p.x,progress:p.progress}))});
@@ -101,6 +106,7 @@ function finishRoom(r){
 }
 function applyEvent(r,p,type){
  const rule=EVENT_RULES[type];if(!rule||p.finished||r.phase!=='race')return null;
+ if(type==='crash'&&Date.now()<(p.shieldUntil||0))return null; // escudo pós-recolocar
  const now=Date.now();const st=p.events[type]||(p.events[type]={n:0,last:0});
  if(st.n>=rule.cap||now-st.last<rule.minGap)return null;
  if(p.speed<rule.minSpeed||p.progress<10)return null;
@@ -116,6 +122,19 @@ function applyEvent(r,p,type){
  }else if(type==='redlight'){p.combo=0;}
  p.score+=pts;
  return {type,points:pts,combo:p.combo,score:p.score};
+}
+function resetPlayer(r,p,now=Date.now()){
+ // Teleporte autoritativo para o centro da faixa de rolamento válida mais próxima
+ // e livre (sem outro jogador colado no mesmo trecho), alinhado à via, com
+ // velocidade baixa segura e escudo breve contra colisão imediata.
+ const occupied=lane=>r.players.some(q=>q!==p&&!q.finished&&
+  Math.abs(q.progress-p.progress)<15&&Math.abs(q.x-lane)<2.3);
+ const lane=[...ROAD_LANES].sort((a,b)=>
+  (Math.abs(a-p.x)+(occupied(a)?100:0)+(Math.abs(a)===9?1.5:0))-
+  (Math.abs(b-p.x)+(occupied(b)?100:0)+(Math.abs(b)===9?1.5:0)))[0];
+ p.x=lane;p.heading=0;p.speed=5;p.sidewalkT=0;p.shieldUntil=now+2500;
+ p.keys={...(p.keys||{}),left:false,right:false,steer:0,brake:false,hand:false};
+ return {x:p.x,progress:p.progress,speed:p.speed,shieldMs:2500};
 }
 function handle(conn,m){
  let r=conn.room,p=conn.player;
@@ -149,16 +168,16 @@ function handle(conn,m){
  }
  if(m.t==='go'&&isHost&&r.phase==='lobby')spawn(r);
  if(m.t==='input'&&!p.finished)
-  p.keys={gas:!!m.gas,brake:!!m.brake,left:!!m.left,right:!!m.right,hand:!!m.hand};
+  p.keys={gas:!!m.gas,brake:!!m.brake,left:!!m.left,right:!!m.right,hand:!!m.hand,
+   steer:Number.isFinite(m.steer)?clamp(m.steer,-1,1):undefined};
  if(m.t==='event'){
   const ev=applyEvent(r,p,String(m.type||''));
   if(ev)send(conn,{t:'scored',...ev});
  }
  if(m.t==='horn'&&r.phase==='race')bc(r,{t:'horn',id:p.id});
- if(m.t==='reset'&&r.phase==='race'&&!p.finished){
-  const lanes=[-9,-6,-3,0,3,6,9];
-  p.x=lanes.reduce((best,l)=>Math.abs(l-p.x)<Math.abs(best-p.x)?l:best,0);
-  p.speed=Math.min(p.speed,8);p.heading=0;p.sidewalkT=0;}
+ if(m.t==='reset'&&(r.phase==='race'||r.phase==='countdown')&&!p.finished){
+  const done=resetPlayer(r,p);
+  send(conn,{t:'resetDone',...done});}
  if(m.t==='again'&&isHost&&r.phase==='results'){
   r.players=r.players.filter(q=>!q.bot&&q.conn);
   r.players.forEach(q=>q.ready=false);r.phase='lobby';bc(r,lobbyMsg(r));
@@ -166,7 +185,7 @@ function handle(conn,m){
 }
 function stepBot(r,p,dt,now){
  const tx=6.5*Math.sin(p.progress/160+p.phase)+2.5*Math.sin(p.progress/47+p.phase*2);
- p.keys={gas:true,brake:false,left:p.x>tx+0.5,right:p.x<tx-0.5,hand:false};
+ p.keys={gas:true,brake:false,left:false,right:false,hand:false,steer:clamp((tx-p.x)/3,-1,1)};
  if(now>p.botEventAt&&p.speed>10&&p.progress>30){
   p.botEventAt=now+2500+Math.random()*4500;
   const roll=Math.random();
@@ -183,21 +202,24 @@ function step(r,dt){
   if(p.bot)stepBot(r,p,dt,now);
   const v=VEHICLES[p.vehicle],k=p.keys||{};
   const top=v.top*(p.bot?p.skill:1);
-  let a=-2.2-p.speed*0.045;                       // arrasto + resistência
-  if(k.gas)a+=v.accel*(1-p.speed/(top*1.15));
-  if(k.brake)a-=26;
-  if(k.hand)a-=14;
-  p.speed=clamp(p.speed+a*dt,0,top);
-  const steer=((k.right?1:0)-(k.left?1:0));
-  const agility=v.steer*(p.speed<1?0.12:0.3+0.7*Math.min(1,p.speed/18))*(k.hand?1.35:1);
-  p.x=clamp(p.x+steer*agility*dt,-12.8,12.8); // limite físico antes das fachadas/vitrines
-  p.heading=steer*0.16*Math.min(1,p.speed/15);
-  if(Math.abs(p.x)>11.2&&p.speed>2){               // calçada: multa só com veículo em movimento
+  let a=-p.speed*0.045;                            // arrasto aerodinâmico
+  if(k.gas)a+=v.accel*(1-Math.max(p.speed,0)/(top*1.15));
+  if(k.brake)a-=p.speed>0.6?26:11;                 // freia e, parado, engata a ré
+  if(k.hand)a-=14*Math.sign(p.speed||1);
+  p.speed=clamp(p.speed+a*dt,-8,top);              // ré até -8 m/s
+  if(!k.gas&&!k.brake&&!k.hand){                   // resistência ao rolamento até parar
+   const dec=2.2*dt;p.speed=Math.abs(p.speed)<=dec?0:p.speed-Math.sign(p.speed)*dec;}
+  const steer=Number.isFinite(k.steer)?clamp(k.steer,-1,1):((k.right?1:0)-(k.left?1:0));
+  const absSpeed=Math.abs(p.speed);
+  const agility=v.steer*(absSpeed<1?0.12:0.3+0.7*Math.min(1,absSpeed/18))*(k.hand?1.35:1);
+  p.x=clamp(p.x+steer*agility*dt*(p.speed<0?-1:1),-12.8,12.8); // limite físico antes das fachadas
+  p.heading=steer*0.16*Math.min(1,absSpeed/15)*(p.speed<0?-1:1);
+  if(Math.abs(p.x)>11.2&&absSpeed>2){              // calçada: multa só com veículo em movimento
    p.speed*=1-0.55*dt;p.sidewalkT+=dt;
    if(p.sidewalkT>=1){p.sidewalkT=0;p.score-=25;p.combo=0;
     if(p.conn)send(p.conn,{t:'scored',type:'sidewalk',points:-25,combo:0,score:p.score});}
   }else p.sidewalkT=0;
-  p.progress+=p.speed*dt;
+  p.progress=Math.max(-30,p.progress+p.speed*dt);
   if(p.progress>=TOTAL){
    p.progress=TOTAL;p.finished=true;p.finishTime=Math.round(elapsed*10)/10;
    const bonus=500+Math.max(0,Math.round((LIMIT-elapsed)*10));
@@ -268,4 +290,4 @@ function attach(srv){
  }
  return srv;
 }
-module.exports={attach,rooms,VEHICLES,TOTAL,LIMIT,_:{newRoom,addPlayer,spawn,step,applyEvent,forceVehicle,ranking}};
+module.exports={attach,rooms,VEHICLES,TOTAL,LIMIT,ROAD_LANES,_:{newRoom,addPlayer,spawn,step,applyEvent,forceVehicle,ranking,resetPlayer}};

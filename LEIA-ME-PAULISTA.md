@@ -18,7 +18,15 @@ ponto, táxis, caminhões e motoboys cortando no corredor.
   (batida de moto custa mais). **Vence quem pontua mais**, não só quem chega
   primeiro.
 - Controles: W/A/S/D ou setas, Espaço freio de mão, B buzina, C câmera,
-  R recolocar, Esc pausa; botões de toque no celular e gamepad.
+  R recolocar, Esc pausa; gamepad com direção analógica. No celular:
+  **volante à esquerda** (arrastar gira proporcional, soltar volta ao centro),
+  **acelerar** e **freio/ré** à direita, multitoque simultâneo, e botões
+  rápidos de recolocar/buzina/câmera/pausa. Segurar os controles não abre o
+  menu de seleção de texto do iOS.
+- **Recolocar na pista** teleporta no servidor para o centro da faixa de
+  rolamento válida mais próxima e livre (nunca ciclofaixa/calçada), alinhado
+  à via, com velocidade baixa e escudo breve contra colisão imediata; o
+  cliente só confirma com o `resetDone` do servidor.
 
 ## Arquitetura
 

@@ -3,7 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>MAISON | Jogo da Paulista</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f6f3eb;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+*{box-sizing:border-box;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{user-select:none;-webkit-user-select:none;-moz-user-select:none}
+input,select,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+button{touch-action:manipulation}
+body{margin:0;background:#0b1220;color:#f6f3eb;font-family:system-ui,Arial,sans-serif;overflow:hidden}
 canvas.game{display:block}
 .panel{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,rgba(7,13,24,.92),rgba(18,28,44,.78));z-index:10;padding:12px;overflow:auto}
 .card{width:min(680px,96vw);background:rgba(10,17,30,.94);border:1px solid rgba(200,168,108,.55);border-radius:18px;padding:22px;box-shadow:0 24px 90px rgba(0,0,0,.6)}
@@ -23,7 +27,7 @@ button.ghost{background:#22314a;color:#e8eef7}button:disabled{opacity:.45;cursor
 #err{color:#ffb0a5;min-height:20px;font-size:14px;margin-top:8px}
 .plist{margin:10px 0;display:grid;gap:6px}.prow{display:flex;justify-content:space-between;background:#16233a;border-radius:9px;padding:9px 12px}
 .code{font-size:34px;letter-spacing:8px;font-weight:900;color:#ffd17a;text-align:center;margin:6px 0}
-#hud{display:none;position:absolute;inset:0;pointer-events:none;z-index:5;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#hud{display:none;position:absolute;inset:0;pointer-events:none;z-index:7;text-shadow:0 2px 6px rgba(0,0,0,.7)}
 #board{position:absolute;top:14px;left:14px;background:rgba(8,14,26,.72);border-radius:12px;padding:10px 12px;min-width:190px;font-size:14px}
 #board b{color:#ffd17a}#board .me{color:#a5ffba;font-weight:800}
 #topbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(8,14,26,.72);border-radius:12px;padding:8px 16px;text-align:center;font-weight:800}
@@ -35,24 +39,56 @@ button.ghost{background:#22314a;color:#e8eef7}button:disabled{opacity:.45;cursor
 #map{position:absolute;bottom:96px;left:22px;width:54px;height:170px;border-radius:10px;border:2px solid rgba(210,184,121,.8);background:rgba(10,17,28,.8)}
 #speedlines{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 7deg,rgba(255,255,255,.10) 7deg 7.7deg,transparent 7.7deg 14deg);-webkit-mask-image:radial-gradient(ellipse at center,transparent 52%,#000 96%);mask-image:radial-gradient(ellipse at center,transparent 52%,#000 96%)}
 #vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 58%,rgba(10,16,28,.32) 100%)}
-#resetBtn{position:absolute;top:14px;right:14px;pointer-events:auto;z-index:7;background:rgba(8,14,26,.78);color:#ffd17a;border:1px solid rgba(210,184,121,.7);border-radius:11px;padding:10px 13px;font-size:14px}
+#quick{position:absolute;top:14px;right:14px;display:flex;gap:8px;pointer-events:auto;z-index:8}
+#quick button{background:rgba(8,14,26,.82);color:#ffd17a;border:1px solid rgba(210,184,121,.7);border-radius:12px;min-width:48px;min-height:48px;padding:8px 11px;font-size:17px;touch-action:none}
+#quick button:active{filter:brightness(1.5)}
+#resetBtn{font-size:14px!important;font-weight:900}
 #msg{position:absolute;top:24%;width:100%;text-align:center;font-size:clamp(30px,7vw,72px);font-weight:900;color:#ffd17a}
 #pop{position:absolute;top:38%;width:100%;text-align:center;font-size:clamp(18px,4vw,30px);font-weight:900;color:#a5ffba;transition:opacity .3s}
-#touch{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);gap:8px;pointer-events:auto;z-index:6}
-#touch button{background:rgba(213,220,227,.88);color:#07101b;min-width:56px;min-height:56px;touch-action:none;font-size:20px}
-@media(pointer:coarse){#touch{display:flex}#speed{bottom:92px;font-size:44px}#points{bottom:92px}#map{bottom:170px;height:130px}}
+#touch{display:none;position:absolute;inset:auto 0 0 0;height:176px;pointer-events:none;z-index:6}
+#wheel{position:absolute;left:14px;bottom:14px;width:142px;height:142px;pointer-events:auto;touch-action:none;cursor:grab}
+#wheelRim{position:absolute;inset:0;border-radius:50%;border:15px solid rgba(22,28,38,.94);
+ box-shadow:0 8px 24px rgba(0,0,0,.55),inset 0 0 0 3px rgba(213,220,227,.35),inset 0 0 26px rgba(0,0,0,.65);
+ background:
+  linear-gradient(90deg,transparent 46%,rgba(22,28,38,.94) 46%,rgba(22,28,38,.94) 54%,transparent 54%),
+  linear-gradient(0deg,transparent 62%,rgba(22,28,38,.94) 62%,rgba(22,28,38,.94) 72%,transparent 72%),
+  radial-gradient(circle,transparent 54%,rgba(213,220,227,.10) 55%,transparent 72%)}
+#wheelRim::before{content:'';position:absolute;left:50%;top:3px;width:12px;height:26px;margin-left:-6px;border-radius:6px;background:#d4a444}
+#wheelRim::after{content:'MAISON';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4658,#141b27 72%);
+ border:2px solid rgba(210,184,121,.8);color:#ffd17a;font-size:10px;font-weight:900;letter-spacing:1px;
+ display:grid;place-items:center;text-shadow:none}
+#wheel small{position:absolute;left:0;right:0;bottom:-4px;text-align:center;font-size:10px;font-weight:900;letter-spacing:3px;color:#ffd17a;text-shadow:0 2px 6px #000}
+#pedals{position:absolute;right:14px;bottom:14px;display:flex;align-items:flex-end;gap:10px;pointer-events:auto}
+.pedal{border-radius:16px;color:#fff;font-weight:900;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 8px 22px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.35)}
+.pedal small{font-size:10px;letter-spacing:1px}
+#brakeBtn{width:78px;height:100px;background:linear-gradient(180deg,rgba(190,52,52,.92),rgba(120,24,24,.92));font-size:26px}
+#gasBtn{width:94px;height:134px;background:linear-gradient(180deg,rgba(46,160,84,.94),rgba(22,96,50,.94));font-size:32px}
+.pedal.on{filter:brightness(1.45);transform:translateY(3px) scale(.98)}
+@media(pointer:coarse){#touch{display:block}#speed{bottom:164px;right:18px;font-size:42px}#points{display:none}#map{bottom:auto;top:168px;left:12px;height:104px;width:44px}}
 @media(max-width:640px){
  #board{top:10px;left:10px;min-width:0;max-width:44vw;font-size:11.5px;line-height:1.5;padding:8px 10px}
  #topbar{top:10px;left:auto;right:10px;transform:none;max-width:50vw;font-size:13px;padding:7px 10px}
  #topbar small{font-size:11px}
- #resetBtn{top:auto;bottom:158px;right:12px;padding:9px 11px;font-size:13px}
- #speed{right:16px;font-size:40px}#points{left:14px;font-size:24px}
- #map{left:12px;width:44px;height:104px;bottom:158px}
+ #quick{top:78px;right:10px;flex-direction:column;gap:7px}
+ #quick button{min-width:46px;min-height:46px;padding:7px 9px}
+ #speed{right:16px;bottom:162px;font-size:38px}
+ #map{left:10px;width:42px;height:96px;top:172px}
+ table{font-size:13px}td,th{padding:7px 4px}
+ td:nth-child(2),td:nth-child(4),td:nth-child(5){white-space:nowrap}
  #msg{top:30%}#pop{top:42%}
 }
 table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:8px;border-bottom:1px solid #2b3c55;text-align:left}
 tr.me td{color:#a5ffba;font-weight:800}
 .help{font-size:13px;color:#9fb2c8;line-height:1.6}
+@media(max-height:500px) and (pointer:coarse){
+ #wheel{width:104px;height:104px;left:10px;bottom:10px}
+ #gasBtn{width:80px;height:102px}#brakeBtn{width:68px;height:80px}
+ #pedals{right:10px;bottom:10px}#touch{height:128px}
+ #board{font-size:11px;padding:7px 9px}#map{display:none}
+ #speed{bottom:122px;font-size:34px}#quick{top:10px;flex-direction:row}
+ #topbar{left:50%;right:auto;transform:translateX(-50%)}
+}
 </style></head><body>
 <div id="menu" class="panel"><div class="card">
 <div style="font-size:12px;letter-spacing:4px;color:#c8a86c">MAISON · AO VIVO · ATÉ 10 JOGADORES</div>
@@ -76,7 +112,7 @@ tr.me td{color:#a5ffba;font-weight:800}
 <button id="joinBtn" class="ghost">Entrar na sala</button>
 </div>
 <div id="err"></div>
-<p class="help">Teclado: W/A/S/D ou setas · Espaço freio de mão · B buzina · C câmera · R recolocar · Esc pausa. Toque e gamepad também funcionam.</p>
+<p class="help">Teclado: W/A/S/D ou setas · Espaço freio de mão · B buzina · C câmera · R recolocar · Esc pausa. No celular: volante à esquerda, acelerar e freio/ré à direita. Gamepad também funciona.</p>
 </div></div>
 
 <div id="lobby" class="panel" style="display:none"><div class="card">
@@ -95,7 +131,7 @@ tr.me td{color:#a5ffba;font-weight:800}
 
 <div id="speedlines"></div><div id="vignette" style="display:none"></div>
 <div id="hud">
-<button id="resetBtn" type="button">⟲ Recolocar na pista</button>
+<div id="quick"><button id="resetBtn" type="button" title="Recolocar na pista (R)">⟲ Pista</button><button id="hornBtn" type="button" title="Buzina (B)">📣</button><button id="camBtn" type="button" title="Câmera (C)">🎥</button><button id="pauseBtn" type="button" title="Pausa (Esc)">⏸</button></div>
 <div id="board"></div>
 <div id="topbar"><span id="clock">8h47</span><small id="dist">1.450 m até o trabalho</small></div>
 <div id="msg"></div><div id="pop"></div>
@@ -104,8 +140,11 @@ tr.me td{color:#a5ffba;font-weight:800}
 <div id="speed">0<small>KM/H</small></div>
 </div>
 <div id="touch">
-<button data-k="left">◀</button><button data-k="right">▶</button><button data-k="horn">📣</button>
-<button data-k="brake">▼</button><button data-k="gas">▲</button>
+<div id="wheel" role="slider" aria-label="Volante"><div id="wheelRim"></div><small>VOLANTE</small></div>
+<div id="pedals">
+<button id="brakeBtn" class="pedal" type="button">▼<small>FREIO · RÉ</small></button>
+<button id="gasBtn" class="pedal" type="button">▲<small>ACELERAR</small></button>
+</div>
 </div>
 
 <div id="pause" class="panel" style="display:none"><div class="card" style="width:min(420px,94vw)">
@@ -139,6 +178,7 @@ const TOTAL=1450,LIMIT=210,LANES=[-9,-6,-3,0,3,6,9];
 let myVehicle='hatch',myColor=COLORS[0],ws=null,myId=null,roomCode=null,hostId=null;
 let race=null,scene=null,camera=null,renderer=null,traffic=[],playerMeshes={},playerMeta={},lights=[];
 let keys={},camMode=0,paused=false,lastCrash=0,prevProg=0,shake=0,audio=null,engineOsc=null,engineGain=null;
+let steerInput=0,shieldUntilLocal=0,resetRetry=null;
 $('nameIn').value=localStorage.getItem('paulista-nome')||'';
 $('qualitySel').value=localStorage.getItem('paulista-qualidade')||'auto';
 $('qualitySel').onchange=()=>localStorage.setItem('paulista-qualidade',$('qualitySel').value);
@@ -163,6 +203,7 @@ function buildMenu(){
 }
 buildMenu();
 function show(id){for(const p of ['menu','lobby','pause','results'])$(p).style.display=p===id?'grid':'none';
+ $('touch').style.display=id?'none':'';
  $('hud').style.display=id?'none':'block';$('vignette').style.display=id?'none':'block';if(id)$('speedlines').style.opacity=0;}
 function err(m){$('err').textContent=m;$('lobbyErr').textContent=m;}
 
@@ -194,8 +235,19 @@ for(const [id,key] of [['lobbyMode','mode'],['lobbyTraffic','traffic'],['lobbyBo
 $('againBtn').onclick=()=>send({t:'again'});
 $('menuBtn').onclick=()=>{if(ws)ws.close();race=null;show('menu');};
 $('resumeBtn').onclick=()=>{paused=false;$('pause').style.display='none';pushInput();};
-function resetToRoad(){send({t:'reset'});popup('⟲ De volta à pista',1100);}
-$('resetBtn').onclick=()=>{ensureAudio();resetToRoad();};
+function resetToRoad(){
+ send({t:'reset'});
+ clearTimeout(resetRetry);
+ resetRetry=setTimeout(()=>send({t:'reset'}),650); // se o 1º toque se perder, tenta de novo
+}
+function onResetDone(m){
+ clearTimeout(resetRetry);
+ shieldUntilLocal=Date.now()+(m.shieldMs||2500);
+ const st=race&&race.state[myId];
+ if(st){st.x=st.tx=m.x;st.prog=st.tprog=m.progress;st.speed=m.speed;st.heading=0;} // snap, sem deslizar
+ popup('⟲ De volta à pista!',1300);beep(660,.12,.07);setTimeout(()=>beep(880,.14,.07),110);
+ if(navigator.vibrate)navigator.vibrate(35);
+}
 $('pauseResetBtn').onclick=()=>{paused=false;$('pause').style.display='none';resetToRoad();pushInput();};
 $('quitBtn').onclick=()=>{if(ws)ws.close();race=null;paused=false;show('menu');};
 
@@ -229,6 +281,7 @@ function onMsg(m){
   updateBoard();return;
  }
  if(m.t==='scored'){onScored(m);return;}
+ if(m.t==='resetDone'){onResetDone(m);return;}
  if(m.t==='horn'&&m.id!==myId){beep(520,.18,.05);const p=playerMeta[m.id];if(p)popup('📣 '+p.name+' buzinou!',1200);return;}
  if(m.t==='results'){showResults(m.rows);return;}
 }
@@ -265,7 +318,9 @@ function horn(){beep(392,.35,.1);setTimeout(()=>beep(494,.35,.08),60);send({t:'h
 
 /* ---------- entrada ---------- */
 function pushInput(){
- send({t:'input',gas:!!keys.gas&&!paused,brake:!!keys.brake||paused,left:!!keys.left,right:!!keys.right,hand:!!keys.hand});
+ const kb=(keys.right?1:0)-(keys.left?1:0);
+ send({t:'input',gas:!!keys.gas&&!paused,brake:!!keys.brake||paused,left:!!keys.left,right:!!keys.right,
+  hand:!!keys.hand,steer:kb!==0?kb:steerInput});
 }
 const KEYMAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',
  KeyD:'right',ArrowRight:'right',Space:'hand'};
@@ -274,24 +329,68 @@ addEventListener('keydown',e=>{
  if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;pushInput();e.preventDefault();}
  if(e.code==='KeyB'&&race)horn();
  if(e.code==='KeyC')camMode=(camMode+1)%3;
- if(e.code==='KeyR')send({t:'reset'});
+ if(e.code==='KeyR')resetToRoad();
  if(e.code==='Escape'&&race){paused=!paused;$('pause').style.display=paused?'grid':'none';pushInput();}
 });
 addEventListener('keyup',e=>{if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=false;pushInput();}});
 setInterval(()=>{if(race&&race.phase==='race')pushInput();},300);
-for(const b of document.querySelectorAll('#touch button')){
- const k=b.dataset.k;
- const on=e=>{e.preventDefault();ensureAudio();if(k==='horn')horn();else{keys[k]=true;pushInput();}};
- const off=e=>{e.preventDefault();if(k!=='horn'){keys[k]=false;pushInput();}};
- b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
- b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+// Nada de menu Copiar/Pesquisar/Traduzir segurando o dedo: sem seleção nem callout
+// fora dos campos de texto do menu (nome/código continuam editáveis).
+for(const ev of ['contextmenu','selectstart','dragstart'])
+ document.addEventListener(ev,e=>{
+  if(!e.target.closest('input,select,textarea'))e.preventDefault();},{passive:false});
+function bindHold(el,key){
+ let pid=null;
+ const on=e=>{e.preventDefault();ensureAudio();pid=e.pointerId;
+  try{el.setPointerCapture(pid);}catch(_){}
+  keys[key]=true;el.classList.add('on');pushInput();};
+ const off=e=>{if(pid!==null&&e.pointerId!==pid)return;e.preventDefault();pid=null;
+  keys[key]=false;el.classList.remove('on');pushInput();};
+ el.addEventListener('pointerdown',on);
+ el.addEventListener('pointerup',off);
+ el.addEventListener('pointercancel',off);
+ el.addEventListener('lostpointercapture',off);
 }
+bindHold($('gasBtn'),'gas');
+bindHold($('brakeBtn'),'brake');
+// Volante: arrastar gira proporcional (±120°), soltar volta suave ao centro.
+const wheelEl=$('wheel'),wheelRim=$('wheelRim');
+let wheelPid=null,wheelStartAngle=0,wheelStartSteer=0;
+function wheelAngle(e){
+ const r=wheelEl.getBoundingClientRect();
+ return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI;
+}
+function drawWheel(){wheelRim.style.transform='rotate('+(steerInput*120)+'deg)';}
+wheelEl.addEventListener('pointerdown',e=>{
+ e.preventDefault();ensureAudio();wheelPid=e.pointerId;
+ try{wheelEl.setPointerCapture(wheelPid);}catch(_){}
+ wheelStartAngle=wheelAngle(e);wheelStartSteer=steerInput;});
+wheelEl.addEventListener('pointermove',e=>{
+ if(e.pointerId!==wheelPid)return;e.preventDefault();
+ let d=wheelAngle(e)-wheelStartAngle;
+ if(d>180)d-=360;if(d<-180)d+=360;
+ steerInput=Math.max(-1,Math.min(1,wheelStartSteer+d/120));
+ drawWheel();pushInput();});
+const wheelOff=e=>{if(e.pointerId!==wheelPid)return;e.preventDefault();wheelPid=null;};
+wheelEl.addEventListener('pointerup',wheelOff);
+wheelEl.addEventListener('pointercancel',wheelOff);
+wheelEl.addEventListener('lostpointercapture',wheelOff);
+// Botões rápidos: pointerdown (não click) pra responder na hora no iOS
+function bindTap(el,fn){
+ el.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();fn();});
+}
+bindTap($('resetBtn'),resetToRoad);
+bindTap($('hornBtn'),()=>{if(race)horn();});
+bindTap($('camBtn'),()=>{camMode=(camMode+1)%3;popup('🎥 Câmera '+(camMode+1),800);});
+bindTap($('pauseBtn'),()=>{if(!race)return;paused=!paused;
+ $('pause').style.display=paused?'grid':'none';pushInput();});
 function pollGamepad(){
  const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected);
  if(!gp||!race)return;
  const ax=gp.axes[0]||0;
- keys.left=ax<-0.35||!!(gp.buttons[14]&&gp.buttons[14].pressed);
- keys.right=ax>0.35||!!(gp.buttons[15]&&gp.buttons[15].pressed);
+ keys.left=!!(gp.buttons[14]&&gp.buttons[14].pressed);
+ keys.right=!!(gp.buttons[15]&&gp.buttons[15].pressed);
+ if(wheelPid===null)steerInput=Math.abs(ax)<0.12?0:Math.max(-1,Math.min(1,ax));
  keys.gas=!!(gp.buttons[7]&&gp.buttons[7].value>0.15)||!!(gp.buttons[0]&&gp.buttons[0].pressed);
  keys.brake=!!(gp.buttons[6]&&gp.buttons[6].value>0.15)||!!(gp.buttons[1]&&gp.buttons[1].pressed);
  if(gp.buttons[2]&&gp.buttons[2].pressed&&!pollGamepad._h){horn();pollGamepad._h=true;}
@@ -1113,7 +1212,8 @@ function trafficPos(t,elapsed){
 function startRace(m){
  race={phase:'countdown',goAt:m.goAt,seed:m.seed,traffic:m.traffic,mode:m.mode,
   elapsed:0,timeLeft:LIMIT,ranking:[],state:{},sun:null};
- playerMeta={};playerMeshes={};prevProg=0;paused=false;keys={};
+ playerMeta={};playerMeshes={};prevProg=0;paused=false;keys={};steerInput=0;drawWheel();
+ document.querySelectorAll('.pedal.on').forEach(el=>el.classList.remove('on'));
  buildCity();genTraffic(m.seed,m.traffic);
  for(const p of m.players){
   playerMeta[p.id]=p;
@@ -1145,8 +1245,8 @@ function showResults(rows){
  $('resTitle').textContent=winner&&winner.id===myId?'🏆 Você venceu nos pontos!':'🏁 Fim da corrida!';
  $('resSub').textContent=winner?('Quem pontuou mais: '+winner.name+' com '+winner.score+' pontos.'):'';
  $('resBody').innerHTML=rows.map(r=>'<tr class="'+(r.id===myId?'me':'')+'"><td>'+(r.place===1?'🥇':r.place===2?'🥈':r.place===3?'🥉':r.place)+
-  '</td><td>'+escapeHtml(r.name)+'</td><td>'+VEHICLES[r.vehicle].label+'</td><td>'+r.score+'</td><td>'+
-  (r.finished?r.time+' s':'não chegou ('+r.progress+' m)')+'</td></tr>').join('');
+  '</td><td>'+escapeHtml(r.name)+'</td><td>'+VEHICLES[r.vehicle].label.replace(/\s*🏍️/,'')+'</td><td>'+r.score+'</td><td>'+
+  (r.finished?String(r.time).replace('.',',')+' s':r.progress+' m')+'</td></tr>').join('');
  $('againBtn').disabled=hostId!==myId&&rows.length>1;
  $('againBtn').textContent=$('againBtn').disabled?'Aguardando o anfitrião':'Jogar de novo';
  show('results');
@@ -1156,6 +1256,7 @@ function lightState(prog,elapsed){
  return cycle<11?'green':cycle<13?'yellow':'red';
 }
 function checkEvents(me,elapsed){
+ if(Date.now()<shieldUntilLocal){prevProg=me.prog;return;} // escudo pós-recolocar
  const now=performance.now();
  for(const t of traffic){
   const pos=trafficPos(t,elapsed);
@@ -1185,6 +1286,9 @@ function frame(now){
  const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
  if(!race||!scene)return;
  pollGamepad();
+ if(wheelPid===null&&steerInput!==0&&!(keys.left||keys.right)){
+  steerInput*=Math.exp(-dt*7);if(Math.abs(steerInput)<0.01)steerInput=0;
+  drawWheel();if(race&&race.phase==='race')pushInput();}
  const elapsed=(Date.now()-race.goAt)/1000;
  const raceT=Math.max(0,elapsed);
  if(race.phase==='countdown'){
@@ -1225,7 +1329,7 @@ function frame(now){
   $('speedlines').style.opacity=race.phase==='race'?String(Math.max(0,Math.min(.55,(me.speed-17)/46))):'0';}
  // HUD
  if(me){
-  $('speed').innerHTML=Math.round(me.speed*3.6)+'<small>KM/H</small>';
+  $('speed').innerHTML=Math.round(Math.abs(me.speed)*3.6)+'<small>'+(me.speed<-0.5?'RÉ · KM/H':'KM/H')+'</small>';
   const remain=Math.max(0,TOTAL-me.prog);
   $('dist').textContent=me.finished?'Você chegou! 🎉':Math.round(remain).toLocaleString('pt-BR')+' m até o trabalho';
   const clockMin=8*60+47+Math.min(13,raceT/LIMIT*13);
@@ -1233,7 +1337,7 @@ function frame(now){
    ' · faltam '+Math.max(0,Math.ceil(race.timeLeft))+'s';
   drawMap(me);
   if(engineGain){engineGain.gain.value=race.phase==='race'?.028:0;
-   engineOsc.frequency.value=55+me.speed*4.2;}
+   engineOsc.frequency.value=55+Math.abs(me.speed)*4.2;}
  }
  // câmera
  if(me){
