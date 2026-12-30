@@ -475,7 +475,7 @@ function buildWorld(mapId){
     if(cv.userData.halo&&cv.userData.halo.material)cv.userData.halo.material.opacity=.4+Math.sin(ph)*.22;if(cv.userData.baseY!=null)cv.position.y=cv.userData.baseY+Math.sin(t*2.4+i)*.28;});
    guides.flat().forEach(cv=>cv.visible=next.visible);
    for(const o of traffic){const q=C.trafficAt(T,o.c,rt);o.g.position.set(q.x,q.y,q.z);o.g.rotation.y=q.h;o.x=q.x;o.z=q.z;o.tx=q.tx;o.tz=q.tz;}
-   updatePeds(dt,t);}};
+}};
  return world;}
 
 
