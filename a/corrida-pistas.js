@@ -146,6 +146,8 @@ function trafficAt(T,c,t){if(c.city)return cityTrafficAt(c,t);const along=mod(c.
 
 /* ---------- sala (regras, bots, validação) ---------- */
 const BOTS=['Vulto','Sombra','Turbo','Faísca','Raio','Cometa','Fantasma','Lince','Corvo','Nêmesis','Zênite'];
+const cleanTune=t=>{t=t&&typeof t==='object'?t:{};const cl=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0;
+ return {paint:cl(t.paint,2),decal:cl(t.decal,4),wheels:cl(t.wheels,4),wing:cl(t.wing,4),glow:cl(t.glow,6)};};
 const clean=n=>String(n||'').replace(/[<>&"'`]/g,'').trim().slice(0,16)||'Piloto';
 const tok=()=>Array.from({length:24},()=>'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*32)]).join('');
 class Room{
@@ -157,7 +159,7 @@ class Room{
  add(o,send){if(this.phase==='countdown'||this.phase==='race')throw Error('Corrida em andamento. Entre de novo em instantes.');
   if(this.humans().length>=MAX)throw Error('Sala cheia (10 pilotos)');
   const used=new Set(this.humans().map(p=>p.color));let color=Number.isInteger(o.color)&&o.color>=0&&o.color<COLORS.length?o.color:0;if(used.has(color))for(let i=0;i<COLORS.length;i++)if(!used.has(i)){color=i;break;}
-  const p={id:this.nextId++,token:this.tokenFn(),name:clean(o.name),color,model:Number.isInteger(o.model)&&MODELS[o.model]?o.model:0,ready:false,online:true,send,offAt:0};
+  const p={id:this.nextId++,token:this.tokenFn(),name:clean(o.name),color,model:Number.isInteger(o.model)&&MODELS[o.model]?o.model:0,tune:cleanTune(o.tune),ready:false,online:true,send,offAt:0};
   this.players.set(p.id,p);if(!this.host||!this.players.has(this.host))this.host=p.id;
   p.send({t:'hello',id:p.id,token:p.token,code:this.code,srv:this.now()});this.lobby();return p;}
  resume(token,send){const p=this.humans().find(q=>q.token===token);if(!p)throw Error('Sessão expirada');p.send=send;p.online=true;p.offAt=0;
@@ -168,24 +170,25 @@ class Room{
  disconnect(p){if(!p)return;p.online=false;p.offAt=this.now();p.send=()=>{};if(this.race){const e=this.race.ents.find(e=>e.id===p.id);if(e&&!e.fin)this.toBot(e);}this.lobby();}
  broadcast(m){for(const p of this.players.values())if(p.online)try{p.send(m);}catch(e){}}
  lobby(){if(this.phase!=='lobby'&&this.phase!=='results')return;this.broadcast({t:'lobby',code:this.code,host:this.host,map:this.map,mode:this.mode,bots:this.botsOn,phase:this.phase,
-  players:this.humans().map(p=>({id:p.id,name:p.name,color:p.color,model:p.model,ready:p.ready,online:p.online}))});}
+  players:this.humans().map(p=>({id:p.id,name:p.name,color:p.color,model:p.model,tune:p.tune,ready:p.ready,online:p.online}))});}
  handle(p,m){if(!m||typeof m!=='object')return;const isHost=p.id===this.host;
   switch(m.t){
   case 'ping':p.send({t:'pong',c:m.c,srv:this.now()});return;
   case 'set':if(this.phase==='race'||this.phase==='countdown')return;
    if(Number.isInteger(m.model)&&MODELS[m.model])p.model=m.model;
    if(Number.isInteger(m.color)&&m.color>=0&&m.color<COLORS.length&&!this.humans().some(q=>q!==p&&q.color===m.color))p.color=m.color;
+   if(m.tune)p.tune=cleanTune(m.tune);
    if(typeof m.ready==='boolean')p.ready=m.ready;this.lobby();this.autoStart();return;
   case 'cfg':if(!isHost||this.phase!=='lobby')return;if(m.map&&MAPS.some(x=>x.id===m.map))this.map=m.map;if(m.mode==='sprint'||m.mode==='circuito')this.mode=m.mode;if(typeof m.bots==='boolean')this.botsOn=m.bots;this.lobby();return;
   case 'start':if(!isHost||this.phase!=='lobby')return;this.start();return;
   case 'again':if(!isHost||this.phase!=='results')return;this.phase='lobby';this.race=null;for(const q of this.players.values())q.ready=false;this.lobby();if(this.solo)this.start();return;
   case 'st':this.report(p,m);return;}}
  autoStart(){if(this.phase!=='lobby')return;const on=this.humans().filter(p=>p.online);if(on.length&&on.every(p=>p.ready))this.start();}
- goMsg(){const r=this.race;return {t:'go',map:this.map,mode:this.mode,laps:r.laps,totalCp:r.totalCp,open:!!r.T.open,goAt:r.goAt,srv:this.now(),ents:r.ents.map(e=>({id:e.id,name:e.name,color:e.color,model:e.model,human:e.human,P:e.P0,lat:e.lat0,x:e.x,z:e.z,h:e.h}))};}
+ goMsg(){const r=this.race;return {t:'go',map:this.map,mode:this.mode,laps:r.laps,totalCp:r.totalCp,open:!!r.T.open,goAt:r.goAt,srv:this.now(),ents:r.ents.map(e=>({id:e.id,name:e.name,color:e.color,model:e.model,tune:e.tune,human:e.human,P:e.P0,lat:e.lat0,x:e.x,z:e.z,h:e.h}))};}
  start(){const T=buildTrack(this.map);const hs=this.humans().filter(p=>p.online);if(!hs.length)return;
-  const ents=hs.map(p=>({id:p.id,name:p.name,color:p.color,model:p.model,human:true,ctrl:'human'}));
+  const ents=hs.map(p=>({id:p.id,name:p.name,color:p.color,model:p.model,tune:p.tune,human:true,ctrl:'human'}));
   if(this.botsOn){const used=new Set(ents.map(e=>e.color));let b=0;while(ents.length<MAX){let c=Math.floor(Math.random()*COLORS.length);for(let k=0;k<COLORS.length&&used.has(c);k++)c=(c+1)%COLORS.length;used.add(c);
-   ents.push({id:1000+b,name:BOTS[b%BOTS.length],color:c,model:Math.floor(Math.random()*MODELS.length),human:false,ctrl:'bot'});b++;}}
+   ents.push({id:1000+b,name:BOTS[b%BOTS.length],color:c,model:Math.floor(Math.random()*MODELS.length),tune:{paint:Math.random()<.3?1:0,decal:Math.random()*4|0,wheels:Math.random()*4|0,wing:Math.random()*4|0,glow:Math.random()*6|0},human:false,ctrl:'bot'});b++;}}
   for(let i=ents.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ents[i],ents[j]]=[ents[j],ents[i]];}
   const laneW=Math.min(T.half*.45,3.4);
   ents.forEach((e,i)=>{e.v=0;e.n=.35;e.cps=0;e.fin=null;e.place=0;e.lastT=0;e.skill=.9+Math.random()*.09;e.nitroing=false;e.path=null;e.wp=0;
@@ -281,5 +284,5 @@ function longStep(vf,dt,o){const thr=o.thr||0,brk=o.brk||0;
 
 function L_(T){return T.L;}
 const clamp2=(v,a,b)=>v<a?a:v>b?b:v;
-return {MAX,CP,TICK,MODELS,COLORS,COLOR_NAMES,MAPS,mapById,buildTrack,at,locate,mod,trafficAt,Room,rng,clean,driveInputs,longStep,CITY,cityLayout,streetDist,cityRoute,cityTrafficAt};
+return {MAX,CP,TICK,MODELS,COLORS,COLOR_NAMES,MAPS,mapById,buildTrack,at,locate,mod,trafficAt,Room,rng,clean,driveInputs,longStep,CITY,cityLayout,streetDist,cityRoute,cityTrafficAt,cleanTune};
 });
