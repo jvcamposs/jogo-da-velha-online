@@ -49,3 +49,11 @@ Substitui o Midnight Rush. Usa a mesma rota (`/a/corrida.html`), o mesmo card (`
 ## Não testado
 - FPS em GPU real. O ambiente de teste só tinha renderização por software, então "60 FPS" é meta, não medição.
 - Integração dentro do repositório real e deploy no Render.
+
+## Melhoria visual (30/12/2026, referências do Paulista)
+- Página e servidor do Neon Rush restaurados (uploads de 27/12 tinham sobrescrito `a/corrida.html` e `corrida.js` com outro jogo, quebrando o multiplayer; cliente/pistas já eram do Neon).
+- Carros: clearcoat/verniz + roughness de desgaste, menos quadrados (espelhos, saias, difusor, para-lamas torus, teto curvo), sombra real + blob AO.
+- Asfalto PBR procedural: normal map, roughness map (manchas molhadas lisas), AO map, clearcoat no molhado; poças instanciadas com alpha/normal e reflexo IBL.
+- Céu procedural PMREM/IBL com blocos neon (já existia), halos emissivos nos postes, cones de luz (volumétrica aproximada), névoa atmosférica, ACES + vinheta/grade, linhas de velocidade + vinheta dinâmica (motion-blur leve aproximado).
+- Sombras suaves PCFSoft seguindo a câmera; seletor de qualidade Automática/Alta/Média/Baixa (pixel ratio, sombra, clima, poças, halos/cones, partículas); HUD mobile sem sobreposição (velocímetro embaixo-centro acima dos botões).
+- Aproximações honestas: sem bloom HDR real (halos aditivos), sem planar reflection (poças/asfalto refletem o ambiente IBL), sem path tracing, volumétrica é cone aditivo.
