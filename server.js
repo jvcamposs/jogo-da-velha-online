@@ -42,6 +42,6 @@ function server(){const srv=http.createServer(async(req,res)=>{const url=new URL
  const fn=routes[url.pathname];if(req.method!=='POST'||!fn)return json(res,404,{error:'Rota inexistente'});
  let raw='';for await(const part of req){raw+=part;if(raw.length>32768)throw Error('Requisição muito grande');}
  let body;try{body=JSON.parse(raw||'{}');}catch{throw Error('JSON inválido');}return json(res,200,fn(body));
- }catch(e){if(res.headersSent)return res.end();return json(res,400,{error:e.message||'Erro'});}});live.attach(srv);require('./corrida').attach(srv);return srv;}
+ }catch(e){if(res.headersSent)return res.end();return json(res,400,{error:e.message||'Erro'});}});live.attach(srv);require('./corrida').attach(srv);require('./paulista').attach(srv);return srv;}
 if(require.main===module){const port=Number(process.env.PORT)||3000;server().listen(port,'0.0.0.0',()=>console.log('MAISON na porta '+port));}
 module.exports={server,rooms,botStep};
