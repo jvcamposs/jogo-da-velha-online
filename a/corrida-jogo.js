@@ -416,9 +416,9 @@ function buildWorld(mapId){
   update(dt,t,rt){sky.position.copy(camera.position);sky.material.uniforms.t.value=t;
    if(moonL.castShadow){moonL.position.set(camera.position.x-90,camera.position.y+150,camera.position.z-60);moonL.target.position.copy(camera.position);}
    if(wx){wx.material.uniforms.uT.value=t;wx.material.uniforms.uC.value.copy(camera.position);wx.material.uniforms.uK.value=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);}
-   next.userData.spin.rotation.z+=dt*1.5;const pulse=.75+Math.sin(t*6)*.25;next.userData.cp.children.forEach(m=>m.material.opacity!==undefined&&m.userData.pulse&&(m.material.opacity=m.userData.pulse*pulse));
+   next.userData.spin.rotation.z+=dt*1.5;const pulse=.75+Math.sin(t*6)*.25;next.userData.cp.traverse(m=>{if(m.material&&m.userData.pulse)m.material.opacity=m.userData.pulse*pulse;});
    const allChev=[...next.userData.chev,...guides.flat()];allChev.forEach((cv,i)=>{const ph=t*6-i*.9;const sc=cv.userData.base*(1+Math.sin(ph)*.13);cv.scale.setScalar(sc);
-    if(cv.userData.halo)cv.userData.halo.material.opacity=.4+Math.sin(ph)*.22;if(cv.userData.baseY!=null)cv.position.y=cv.userData.baseY+Math.sin(t*2.4+i)*.28;});
+    if(cv.userData.halo&&cv.userData.halo.material)cv.userData.halo.material.opacity=.4+Math.sin(ph)*.22;if(cv.userData.baseY!=null)cv.position.y=cv.userData.baseY+Math.sin(t*2.4+i)*.28;});
    guides.flat().forEach(cv=>cv.visible=next.visible);
    for(const o of traffic){const q=C.trafficAt(T,o.c,rt);o.g.position.set(q.x,q.y,q.z);o.g.rotation.y=q.h;o.x=q.x;o.z=q.z;o.tx=q.tx;o.tz=q.tz;}}};
  return world;}
@@ -718,7 +718,7 @@ function drawRemote(dt){const R=S.race,rt=srvNow()-130;
 function placeMe(st,dt){const R=S.race,me=R.my,e=R.ents.get(S.me);if(!e)return;const m=e.mesh;m.position.set(me.x,me.y,me.z);
  me.roll=lerp(me.roll,clamp(-inp.steer*st.speed*.004,-.08,.08)+(st.drifting?-Math.sign(inp.steer)*.03:0),.15);m.rotation.set(me.pitch,me.h,me.roll,'YXZ');
  m.userData.fl.forEach(f=>{f.visible=st.ni;f.scale.set(.13+Math.random()*.06,.8+Math.random()*.9,.13);f.material.color.setHSL(.58+Math.random()*.06,1,.6);});
- m.userData.tail.material.opacity=st.brk>0||inp.hb?1:.45;if(st.ni&&Math.random()<.5){const s=me.shape;for(const sx of [-.32,.32])sparks.spawn(me.x-Math.sin(me.h)*(s.L/2+.8)+Math.cos(me.h)*sx,me.y+.42,me.z-Math.cos(me.h)*(s.L/2+.8)-Math.sin(me.h)*sx,-me.vx*.2,0,-me.vz*.2,.15,.5,-1,.4,.6,1,.8,2,0);}}
+ if(m.userData.tail&&m.userData.tail.material)m.userData.tail.material.opacity=st.brk>0||inp.hb?1:.45;if(st.ni&&Math.random()<.5){const s=me.shape;for(const sx of [-.32,.32])sparks.spawn(me.x-Math.sin(me.h)*(s.L/2+.8)+Math.cos(me.h)*sx,me.y+.42,me.z-Math.cos(me.h)*(s.L/2+.8)-Math.sin(me.h)*sx,-me.vx*.2,0,-me.vz*.2,.15,.5,-1,.4,.6,1,.8,2,0);}}
 function raceUpdate(dt,t){const R=S.race,me=R.my;const rt=(srvNow()-R.goAt);const can=rt>=0&&!R.fin;
  const st=physics(dt,can);placeMe(st,dt);drawRemote(dt);world.update(dt,t,rt/1000);updateCamera(dt,st);hud(st,dt);labels();
  me.sendT-=dt;if(me.sendT<=0&&rt>=0&&!R.fin){me.sendT=.05;S.net&&S.net.send({t:'st',x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),h:+me.h.toFixed(3),v:+Math.hypot(me.vx,me.vz).toFixed(1),n:+me.n.toFixed(3)});}
