@@ -335,7 +335,7 @@ function buildWorld(mapId){
  {const p=C.at(T,0,0);const ln=new T3.Mesh(new T3.PlaneGeometry(T.width,3).rotateX(-Math.PI/2),new T3.MeshStandardMaterial({map:CHECK,roughness:.6}));ln.material.map.repeat.set(T.width/4,1);ln.position.set(p.x,p.y+.05,p.z);ln.rotation.y=p.h;grp.add(ln);
   const gate=makeGate(T,0xffffff,true);gate.position.set(p.x,p.y,p.z);gate.rotation.y=p.h;grp.add(gate);}
  const next=makeGate(T,0x00e5ff,false);grp.add(next);
- const guides=[];for(let gi=0;gi<3;gi++){const pair=[];for(const sx of [-1,1]){const cv=makeChevron(1.05-gi*.12);cv.visible=false;grp.add(cv);pair.push(cv);}guides.push(pair);}
+ const guides=[];for(let gi=0;gi<3;gi++){const pair=[];for(const sx of [-1,1]){const cv=makeChevron(.34-gi*.04);cv.visible=false;grp.add(cv);pair.push(cv);}guides.push(pair);}
  // cenário por tema
  const em=Merger(),lit=Merger(),bld=Merger(),sig=Merger(),pools=Merger(),lampPts=[];
  const darkMetal=0x22242c;
@@ -412,39 +412,60 @@ function buildWorld(mapId){
    let ks=0;const i0=Math.floor(C.mod(along,T.L)/T.sp);for(let q=0;q<16;q++)ks+=T.k[(i0+q)%T.n];ks/=16;
    const rot=ks<-.004?0:ks>.004?Math.PI:Math.PI/2;
    next.userData.chev.forEach(cv=>cv.rotation.z=rot);
-   guides.forEach((pair,gi)=>{pair.forEach((cv,si)=>{const gp=C.at(T,along-20-gi*20,(si?1:-1)*(T.half+1.1));cv.position.set(gp.x,gp.y+3.1,gp.z);cv.userData.baseY=gp.y+3.1;cv.rotation.y=gp.h;cv.rotation.z=rot;cv.visible=true;});});},
+   if(next.userData.arrow)next.userData.arrow.userData.inner.rotation.z=rot;
+   guides.forEach((pair,gi)=>{pair.forEach((cv,si)=>{const gp=C.at(T,along-20-gi*20,(si?1:-1)*(T.half+1.1));cv.position.set(gp.x,gp.y+1.5,gp.z);cv.userData.baseY=gp.y+1.5;cv.rotation.y=gp.h;cv.rotation.z=rot;cv.visible=true;});});},
   update(dt,t,rt){sky.position.copy(camera.position);sky.material.uniforms.t.value=t;
    if(moonL.castShadow){moonL.position.set(camera.position.x-90,camera.position.y+150,camera.position.z-60);moonL.target.position.copy(camera.position);}
    if(wx){wx.material.uniforms.uT.value=t;wx.material.uniforms.uC.value.copy(camera.position);wx.material.uniforms.uK.value=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360);}
-   next.userData.spin.rotation.z+=dt*1.5;const pulse=.75+Math.sin(t*6)*.25;next.userData.cp.traverse(m=>{if(m.material&&m.userData.pulse)m.material.opacity=m.userData.pulse*pulse;});
+   if(next.userData.smokeMat)next.userData.smokeMat.uniforms.uT.value=t;
+   if(next.userData.arrow){const ar=next.userData.arrow;ar.position.y=ar.userData.baseY+Math.sin(t*2.2)*.35;ar.rotation.y=Math.sin(t*1.4)*.65;ar.rotation.x=Math.sin(t*1.1)*.12;}
+   const pulse=.8+Math.sin(t*6)*.2;next.userData.cp.traverse(m=>{if(m.material&&m.userData.pulse)m.material.opacity=m.userData.pulse*pulse;});
    const allChev=[...next.userData.chev,...guides.flat()];allChev.forEach((cv,i)=>{const ph=t*6-i*.9;const sc=cv.userData.base*(1+Math.sin(ph)*.13);cv.scale.setScalar(sc);
     if(cv.userData.halo&&cv.userData.halo.material)cv.userData.halo.material.opacity=.4+Math.sin(ph)*.22;if(cv.userData.baseY!=null)cv.position.y=cv.userData.baseY+Math.sin(t*2.4+i)*.28;});
    guides.flat().forEach(cv=>cv.visible=next.visible);
    for(const o of traffic){const q=C.trafficAt(T,o.c,rt);o.g.position.set(q.x,q.y,q.z);o.g.rotation.y=q.h;o.x=q.x;o.z=q.z;o.tx=q.tx;o.tz=q.tz;}}};
  return world;}
 
-/* setas amarelas grandes de checkpoint (conceito MC3, arte original) */
+/* checkpoint: coluna de fumaca dourada + seta amarela flutuando (conceito generico, arte original) */
 const CHEV_GEO=(()=>{const s=new T3.Shape();const pts=[[-1.7,2.0],[.7,0],[-1.7,-2.0],[-.35,-2.0],[1.85,0],[-.35,2.0]];
  s.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)s.lineTo(pts[i][0],pts[i][1]);s.closePath();
  const g=new T3.ExtrudeGeometry(s,{depth:.4,bevelEnabled:true,bevelThickness:.12,bevelSize:.12,bevelSegments:1});g.translate(0,0,-.2);return g;})();
 const CHEV_MAT=new T3.MeshBasicMaterial({color:0xffd400,toneMapped:false});
 function makeChevron(scale){const g=new T3.Group();g.rotation.order='YXZ';const m=new T3.Mesh(CHEV_GEO,CHEV_MAT);g.add(m);
  const halo=new T3.Sprite(new T3.SpriteMaterial({map:GLOW,color:0xffc400,transparent:true,opacity:.55,blending:T3.AdditiveBlending,depthWrite:false}));
- halo.scale.set(9,9,1);halo.visible=Q.halos;g.add(halo);g.scale.setScalar(scale);g.userData={halo,base:scale};return g;}
+ halo.scale.set(4.2,4.2,1);halo.visible=Q.halos;g.add(halo);g.scale.setScalar(scale);g.userData={halo,base:scale};return g;}
+/* fumaca dourada subindo: particulas com shader, coluna alta visivel de longe */
+function makeSmoke(){const n=Math.round(280*Q.particles);const H=85;
+ const pos=new Float32Array(n*3),seed=new Float32Array(n);
+ for(let i=0;i<n;i++){pos[i*3]=Math.random();pos[i*3+1]=Math.random();pos[i*3+2]=Math.random();seed[i]=Math.random()*100;}
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(pos,3));g.setAttribute('aSeed',new T3.BufferAttribute(seed,1));
+ const mat=new T3.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},map:{value:SOFT}},
+  vertexShader:`uniform float uT;attribute float aSeed;varying float vA;varying float vH;
+   void main(){float h=fract(position.y+uT*.045*(0.7+position.z*.6));vH=h;
+    float ang=aSeed+uT*.35+h*5.0;float rad=(0.6+h*7.5)*(0.35+position.x*0.85);
+    vec3 p=vec3(cos(ang)*rad+sin(uT*.5+h*7.0)*h*3.0,h*${H}.0,sin(ang)*rad);
+    vec4 mv=modelViewMatrix*vec4(p,1.0);
+    vA=smoothstep(0.0,0.08,h)*(1.0-smoothstep(0.55,1.0,h));
+    gl_PointSize=(26.0+h*150.0)*(0.7+position.z*0.7)*140.0/max(1.0,-mv.z);
+    gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform sampler2D map;varying float vA;varying float vH;
+   void main(){float a=texture2D(map,gl_PointCoord).a;
+    vec3 col=mix(vec3(1.0,0.62,0.12),vec3(0.85,0.45,0.08),vH);
+    gl_FragColor=vec4(col,a*vA*0.34);}`});
+ const pts=new T3.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=4;return {pts,mat};}
 function makeGate(T,color,finish){const g=new T3.Group();const w=T.width+1.5,h=6.5;
  const cp=new T3.Group(),fin=new T3.Group();g.add(cp,fin);
- const mat=new T3.MeshBasicMaterial({color,toneMapped:false});
- for(const sx of [-1,1])cp.add(new T3.Mesh(new T3.BoxGeometry(.5,h,.5),mat).translateX(sx*w/2).translateY(h/2));
- cp.add(new T3.Mesh(new T3.BoxGeometry(w,.5,.5),mat).translateY(h));
- const curtain=new T3.Mesh(new T3.PlaneGeometry(w,h),new T3.MeshBasicMaterial({color,transparent:true,opacity:.12,side:T3.DoubleSide,blending:T3.AdditiveBlending,depthWrite:false}));curtain.position.y=h/2;curtain.userData.pulse=.14;cp.add(curtain);
- const spin=new T3.Mesh(new T3.TorusGeometry(2.2,.18,6,24),mat);spin.position.y=h+3;cp.add(spin);
- const beam=new T3.Mesh(new T3.CylinderGeometry(.6,.6,140,8,1,true),new T3.MeshBasicMaterial({color,transparent:true,opacity:.18,blending:T3.AdditiveBlending,depthWrite:false}));beam.position.y=70;beam.userData.pulse=.2;cp.add(beam);
- const chev=[];for(const sx of [-1,1]){const cv=makeChevron(1.35);cv.position.set(sx*(w/2+.9),3.4,0);cv.userData.baseY=3.4;cp.add(cv);chev.push(cv);}
+ const smoke=makeSmoke();cp.add(smoke.pts);
+ const glowBase=new T3.Mesh(PLANE,new T3.MeshBasicMaterial({map:GLOW,color:0xff9a10,transparent:true,opacity:.5,blending:T3.AdditiveBlending,depthWrite:false}));
+ glowBase.scale.set(11,1,11);glowBase.position.y=.12;glowBase.userData.pulse=.55;cp.add(glowBase);
+ const arrow=new T3.Group();arrow.position.y=4.6;arrow.userData.baseY=4.6;
+ const inner=makeChevron(.58);arrow.add(inner);arrow.userData.inner=inner;cp.add(arrow);
+ const chev=[];for(const sx of [-1,1]){const cv=makeChevron(.36);cv.position.set(sx*(w/2+.7),1.6,0);cv.userData.baseY=1.6;cp.add(cv);chev.push(cv);}
  const fm=new T3.MeshStandardMaterial({map:CHECK,emissiveMap:CHECK,emissive:0xffffff,emissiveIntensity:.6});
  for(const sx of [-1,1])fin.add(new T3.Mesh(new T3.BoxGeometry(.6,h+1,.6),new T3.MeshBasicMaterial({color:0xff2bd6,toneMapped:false})).translateX(sx*w/2).translateY((h+1)/2));
  const ban=new T3.Mesh(new T3.BoxGeometry(w,1.6,.3),fm);ban.position.y=h;fin.add(ban);
  if(finish){cp.visible=false;}else fin.visible=false;
- g.userData={cp,fin,spin,chev};return g;}
+ g.userData={cp,fin,chev,arrow,smokeMat:smoke.mat};return g;}
 
 /* ======================= ENTRADA ======================= */
 const keys=new Set();const inp={thr:0,brk:0,steer:0,hb:false,nitro:false};let padState=null,resetReq=false;
