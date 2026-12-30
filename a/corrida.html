@@ -79,14 +79,15 @@ tr.me{background:rgba(255,43,214,.15)}td.t{text-align:right;font-variant-numeric
 #hLap{font-size:22px;font-weight:900;letter-spacing:.05em}#hTime{font-size:18px;font-variant-numeric:tabular-nums;color:var(--cyan)}#hBest{font-size:12px;color:var(--mut)}
 #hMap{position:absolute;right:14px;top:12px;width:170px;height:170px;border-radius:50%;background:rgba(5,3,15,.6);border:2px solid rgba(255,255,255,.15)}
 #hArrow{position:absolute;left:50%;top:84px;width:44px;height:44px;margin-left:-22px;transition:transform .08s linear;filter:drop-shadow(0 0 8px var(--cyan))}
-#hCount{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:120px;font-weight:900;color:#fff;text-shadow:0 0 40px var(--pink),0 0 12px #000}
+#hCount{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:140px;font-style:italic;font-weight:900;color:#fff;text-shadow:0 0 40px var(--pink),0 0 12px #000}
 #hMsg{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:30px;font-weight:900;color:var(--gold);text-shadow:0 0 18px rgba(0,0,0,.9);opacity:0;transition:opacity .25s}
 #hWrong{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:34px;font-weight:900;color:#ff3b5c;text-shadow:0 0 18px #000}
 #hFin{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:54px;font-weight:900;color:#fff;text-shadow:0 0 30px var(--cyan)}
-#hSpeed{position:absolute;right:16px;bottom:14px;width:190px;text-align:center}
-#hSpd{width:190px;height:190px}
-#hNitro{height:12px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:-10px;border:1px solid rgba(255,255,255,.2)}
+#hSpeed{position:absolute;right:16px;bottom:14px;width:210px;text-align:center;filter:drop-shadow(0 0 18px rgba(255,43,214,.35))}
+#hSpd{width:210px;height:210px}
+#hNitro{position:relative;height:16px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:-10px;border:1px solid rgba(255,255,255,.2)}
 #hNitro i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#00e5ff,#7c4dff,#ff2bd6);box-shadow:0 0 12px var(--cyan)}
+#hNitro::after{content:'NITRO';position:absolute;inset:0;font-size:10px;font-weight:900;letter-spacing:.35em;color:#fff;text-shadow:0 0 6px #000;display:flex;align-items:center;justify-content:center}
 #hNitro.full i{animation:pulse .6s infinite alternate}@keyframes pulse{to{filter:brightness(1.6)}}
 .hb{position:absolute;pointer-events:auto;font-style:normal;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.45);font-size:15px}
 #hExit{left:16px;bottom:16px}#hCam{left:62px;bottom:16px}#hMus{left:108px;bottom:16px}

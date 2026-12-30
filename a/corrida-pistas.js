@@ -173,6 +173,20 @@ class Room{
  finish(){const r=this.race;this.res=this.rank().map((e,i)=>({id:e.id,name:e.name,color:e.color,model:e.model,human:e.human,place:i+1,time:e.fin,P:Math.round(e.P)}));
   this.phase='results';this.broadcast(this.resMsg());this.lobby();}
 }
+
+/* ---------- largada / longitudinal (compartilhado p/ teste de regressao) ---------- */
+// Durante a contagem (canDrive=false) NENHUM pedal vale: segurar acelerador so
+// faz barulho/fumaca, e o freio NAO pode virar re (bug: carro andava pra tras
+// no comeco da corrida porque o freio automatico da contagem caia no ramo de re).
+function driveInputs(canDrive,fin,inp){if(fin)return{thr:.55,brk:0,hb:false,ni:false};
+ if(!canDrive)return{thr:0,brk:0,hb:false,ni:false};
+ return{thr:inp.thr||0,brk:inp.brk||0,hb:!!inp.hb,ni:!!inp.ni};}
+function longStep(vf,dt,o){const thr=o.thr||0,brk=o.brk||0;
+ if(thr>0){if(vf<-1)vf+=34*dt*thr;else vf+=o.acc*(o.ni?1.55:1)*thr*Math.max(.08,1-vf/o.top)*dt;}
+ if(brk>0){if(vf>1)vf-=40*brk*dt;else vf=Math.max(-15,vf-11*brk*dt);}
+ if(!thr&&!brk)vf-=Math.sign(vf)*Math.min(Math.abs(vf),(1.6+.0006*vf*vf)*dt);
+ return vf;}
+
 function L_(T){return T.L;}
-return {MAX,CP,TICK,MODELS,COLORS,COLOR_NAMES,MAPS,mapById,buildTrack,at,locate,mod,trafficAt,Room,rng,clean};
+return {MAX,CP,TICK,MODELS,COLORS,COLOR_NAMES,MAPS,mapById,buildTrack,at,locate,mod,trafficAt,Room,rng,clean,driveInputs,longStep};
 });

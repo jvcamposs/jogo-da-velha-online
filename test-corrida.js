@@ -27,6 +27,23 @@ t('anti-trapaça: teletransporte rejeitado, R (reposicionar) aceito',()=>{const 
 t('queda: vira bot e retoma com o mesmo token',()=>{const r=mk();const a=inbox(),b=inbox();const pa=r.add({name:'Ana'},a);r.add({name:'Beto'},b);r.handle(pa,{t:'start'});NOW+=4300;r.tick();
  const e=r.race.ents.find(e=>e.id===pa.id);r.disconnect(pa);assert.equal(e.ctrl,'bot');for(let i=0;i<40;i++){NOW+=50;r.tick();}assert(e.P>-5,'bot assumiu e andou');
  const a2=inbox();r.resume(pa.token,a2);assert.equal(e.ctrl,'human');assert(a2.last('go')&&a2.last('take'));});
+
+t('regressao: carro nao anda pra tras no comeco (contagem regressiva)',()=>{
+ // reproduz o bug: freio automatico na contagem caia no ramo de re do longStep
+ for(const inp of [{thr:0,brk:0},{thr:1,brk:0},{thr:0,brk:1},{thr:1,brk:1,hb:true,ni:true}]){
+  const di=Core.driveInputs(false,false,inp);assert.deepStrictEqual(di,{thr:0,brk:0,hb:false,ni:false});
+  let vf=0,dist=0;for(let i=0;i<252;i++){vf=Core.longStep(vf,1/60,{...di,acc:24,top:74});dist+=vf/60;}
+  assert.equal(vf,0);assert.equal(dist,0,'sem deslocamento na contagem');}
+ // depois do GO: acelerador anda pra frente; freio parado da re (intencional)
+ let vf=0;const go=Core.driveInputs(true,false,{thr:1,brk:0});
+ for(let i=0;i<120;i++)vf=Core.longStep(vf,1/60,{...go,acc:24,top:74});assert(vf>15,'largada pra frente, vf='+vf);
+ vf=0;const rev=Core.driveInputs(true,false,{thr:0,brk:1});
+ for(let i=0;i<60;i++)vf=Core.longStep(vf,1/60,{...rev,acc:24,top:74});assert(vf<-5,'re intencional continua existindo');
+ // sala: ninguem se move durante a contagem
+ const r=mk();const a=inbox();const pa=r.add({name:'Ana'},a);r.handle(pa,{t:'start'});assert.equal(r.phase,'countdown');
+ const P0=r.race.ents.map(e=>e.P);for(let i=0;i<60;i++){NOW+=50;r.tick();}
+ assert.deepStrictEqual(r.race.ents.map(e=>e.P),P0,'grid parado na contagem');});
+
 // WebSocket real
 (async()=>{const srv=http.createServer((q,s)=>s.end('ok'));let other=0;srv.on('upgrade',(q,s)=>{other++;s.destroy();});corrida.attach(srv);await new Promise(r=>srv.listen(0,r));const port=srv.address().port;
  const open=()=>new Promise((res,rej)=>{const w=new WebSocket('ws://127.0.0.1:'+port+'/corrida-ws');w.msgs=[];w.onmessage=e=>w.msgs.push(JSON.parse(e.data));w.onopen=()=>res(w);w.onerror=rej;});
