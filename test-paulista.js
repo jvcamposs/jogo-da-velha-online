@@ -88,6 +88,22 @@ function client(port){
   clearInterval(gas);
   console.log('  ✔ inputs movem no servidor; corredor +'+scored.points+', batida '+crash.points+', anti-spam ok');
 
+  // Calçada: limite físico, sem multa parado, multa em movimento
+  {
+   const P=require('./paulista');
+   const room=P._.newRoom();room.mode='motos';room.bots=0;
+   const pl=P._.addPlayer(room,null,'Teste','moto','#c93135');
+   P._.spawn(room);room.phase='race';room.goAt=Date.now()-1000;
+   pl.x=12.7;pl.speed=0;pl.keys={right:true};pl.score=0;
+   for(let i=0;i<60;i++)P._.step(room,0.05);
+   assert(pl.x<=12.8,'limite físico antes da fachada: x='+pl.x);
+   assert.equal(pl.score,0,'sem multa de calçada com veículo parado');
+   pl.x=12.5;pl.speed=14;pl.keys={gas:true};
+   for(let i=0;i<30;i++)P._.step(room,0.05);
+   assert(pl.score<0,'multa de calçada em movimento: '+pl.score);
+   console.log('  ✔ calçada: limite físico, parado sem multa, em movimento multa');
+  }
+
   // Solo contra bots
   const c=await client(port);
   c.send({t:'solo',name:'Solo',vehicle:'taxi',color:'#e9bb45',mode:'carros',traffic:'leve',bots:5});

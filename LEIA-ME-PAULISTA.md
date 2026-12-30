@@ -37,3 +37,16 @@ ponto, táxis, caminhões e motoboys cortando no corredor.
 node test-paulista.js   # HTTP, sala com 2 clientes WS, modos, largada, pontos
 npm test                # suíte existente do hub
 ```
+
+## Visual (dicas dos reels, adaptadas à Paulista diurna)
+Instancing (prédios, árvores com alpha, postes, marquises, letreiros), texturas PBR
+procedurais com normal maps (asfalto remendado pós-chuva, calçada, fachadas),
+IBL/HDRI procedural via PMREM + environment map em vidros e pintura com clearcoat,
+emissivos com halos (faróis, semáforos, letreiros), sombras suaves, oclusão
+ambiente assada e sombras de contato, partículas (poeira/folhas, escapamento,
+faíscas), poças com ondulação e reflexo de ambiente, névoa atmosférica, nuvens
+volumétricas baratas, feixes de luz falsos (qualidade alta), ACES + vinheta e
+motion blur barato (FOV + linhas de velocidade). Qualidade Automática/Alta/Média/
+Baixa no menu. Não há bloom HDR real, reflexo planar real nem path tracing em
+tempo real: são aproximados por halos emissivos, environment map nas poças/vidros
+e luz indireta falsa, para manter fluidez no celular.

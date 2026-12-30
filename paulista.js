@@ -155,7 +155,10 @@ function handle(conn,m){
   if(ev)send(conn,{t:'scored',...ev});
  }
  if(m.t==='horn'&&r.phase==='race')bc(r,{t:'horn',id:p.id});
- if(m.t==='reset'&&r.phase==='race'&&!p.finished){p.x=clamp(p.x,-9,9);p.speed=Math.min(p.speed,8);}
+ if(m.t==='reset'&&r.phase==='race'&&!p.finished){
+  const lanes=[-9,-6,-3,0,3,6,9];
+  p.x=lanes.reduce((best,l)=>Math.abs(l-p.x)<Math.abs(best-p.x)?l:best,0);
+  p.speed=Math.min(p.speed,8);p.heading=0;p.sidewalkT=0;}
  if(m.t==='again'&&isHost&&r.phase==='results'){
   r.players=r.players.filter(q=>!q.bot&&q.conn);
   r.players.forEach(q=>q.ready=false);r.phase='lobby';bc(r,lobbyMsg(r));
@@ -186,10 +189,10 @@ function step(r,dt){
   if(k.hand)a-=14;
   p.speed=clamp(p.speed+a*dt,0,top);
   const steer=((k.right?1:0)-(k.left?1:0));
-  const agility=v.steer*(0.3+0.7*Math.min(1,p.speed/18))*(k.hand?1.35:1);
-  p.x=clamp(p.x+steer*agility*dt,-13.6,13.6);
+  const agility=v.steer*(p.speed<1?0.12:0.3+0.7*Math.min(1,p.speed/18))*(k.hand?1.35:1);
+  p.x=clamp(p.x+steer*agility*dt,-12.8,12.8); // limite físico antes das fachadas/vitrines
   p.heading=steer*0.16*Math.min(1,p.speed/15);
-  if(Math.abs(p.x)>11.2){                          // calçada / canteiro: multa autoritativa
+  if(Math.abs(p.x)>11.2&&p.speed>2){               // calçada: multa só com veículo em movimento
    p.speed*=1-0.55*dt;p.sidewalkT+=dt;
    if(p.sidewalkT>=1){p.sidewalkT=0;p.score-=25;p.combo=0;
     if(p.conn)send(p.conn,{t:'scored',type:'sidewalk',points:-25,combo:0,score:p.score});}
