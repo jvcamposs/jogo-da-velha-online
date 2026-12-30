@@ -37,14 +37,49 @@ const Snd={ctx:null,
  whoosh(){this.noise(.45,1400,.35,'bandpass');this.blip(500,.3,'sine',.06,1400);},
  cp(){this.blip(880,.12,'square',.08);setTimeout(()=>this.blip(1320,.18,'square',.08),90);},
  beep(go){this.blip(go?1046:523,go?.6:.25,'square',.12);},
- ensureBg(cb){if(this.bg){cb&&cb(this.bg);return;}if(this.bgLoading)return;this.bgLoading=true;
-  const done=()=>{try{const bin=atob(window.NEON_RUSH_MUSIC_B64||'');const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-   const a=new Audio(URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'})));a.loop=true;a.volume=prefs.musicVol;this.bg=a;cb&&cb(a);}catch(e){this.bgLoading=false;}};
-  if(window.NEON_RUSH_MUSIC_B64)done();else{const sc=document.createElement('script');sc.src='/a/going-crazy-instr.js';sc.onload=done;sc.onerror=()=>{this.bgLoading=false;};document.head.appendChild(sc);}},
- startMusic(){if(!prefs.music)return;this.ensureBg(a=>{if(!prefs.music)return;a.volume=prefs.musicVol;if(a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{});}});},
- music(){}, // fundo agora e o mp3 em loop (startMusic), sem sequenciador
- setMusic(on){prefs.music=on;store.set('music',on);if(on)this.startMusic();else if(this.bg)this.bg.pause();syncMusUI();},
- setVolume(v){prefs.musicVol=clamp(v,0,1);store.set('musicVol',prefs.musicVol);if(this.bg)this.bg.volume=prefs.musicVol;if(prefs.musicVol>0&&!prefs.music)this.setMusic(true);syncMusUI();}};
+ /* playlist: 40s de cada musica, ordem aleatoria sem repetir ate tocar todas; faixa baixada sob demanda */
+ tracks:[{id:'going-crazy',title:'Going Crazy (Instr)'},{id:'loading-theme-4',title:'Loading Theme 4'},{id:'loading-theme-2',title:'Loading Theme 2'},{id:'get-your-shine-on',title:'Get Your Shine On'}],
+ bag:[],blobCache:{},cur:null,curTrack:null,lastId:null,musTimer:0,switching:false,musLoading:false,
+ refillBag(){const ids=this.tracks.map(t=>t.id);for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+  if(ids.length>1&&ids[ids.length-1]===this.lastId)[ids[0],ids[ids.length-1]]=[ids[ids.length-1],ids[0]];this.bag=ids;},
+ nextTrack(){if(!this.bag.length)this.refillBag();const id=this.bag.pop();return this.tracks.find(t=>t.id===id);},
+ peekTrack(){if(!this.bag.length)this.refillBag();const id=this.bag[this.bag.length-1];return this.tracks.find(t=>t.id===id);},
+ loadTrack(track,cb){if(this.blobCache[track.id]){cb(this.blobCache[track.id]);return;}
+  const done=()=>{try{const b64=(window.NEON_RUSH_TRACK_B64||{})[track.id]||'';if(!b64)throw new Error('sem dados');
+    const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));this.blobCache[track.id]=url;
+    delete window.NEON_RUSH_TRACK_B64[track.id];cb(url);}catch(e){cb(null);}};
+  if((window.NEON_RUSH_TRACK_B64||{})[track.id])done();
+  else{const sc=document.createElement('script');sc.src='/a/musica-'+track.id+'.js';sc.onload=done;sc.onerror=()=>cb(null);document.head.appendChild(sc);}},
+ fadeTo(a,factor,ms,done){if(!a)return;const from=a._fade==null?1:a._fade,t0=performance.now();
+  const step=()=>{const t=ms?Math.min(1,(performance.now()-t0)/ms):1;a._fade=from+(factor-from)*t;a.volume=prefs.musicVol*a._fade;
+   if(t<1)a._fadeT=setTimeout(step,50);else if(done)done();};clearTimeout(a._fadeT);step();},
+ playTrack(track,fadeMs,fails){this.musLoading=true;this.loadTrack(track,url=>{this.musLoading=false;
+   if(!prefs.music){this.switching=false;return;}
+   if(!url){if((fails||0)<this.tracks.length)this.playTrack(this.nextTrack(),fadeMs,(fails||0)+1);return;}
+   const old=this.cur,a=new Audio(url);a._fade=0;a.volume=0;this.cur=a;this.curTrack=track;this.lastId=track.id;this.switching=false;
+   const hb=$('#hMus'),mb=$('#mMus');if(hb)hb.title='🎵 '+track.title;if(mb)mb.title='Tocando: '+track.title;
+   a.addEventListener('ended',()=>{if(this.cur===a&&prefs.music&&!this.switching)this.switchTrack();});
+   const p=a.play();if(p&&p.catch)p.catch(()=>{});
+   this.fadeTo(a,1,fadeMs==null?1200:fadeMs);
+   if(old&&old!==a){this.fading=old;this.fadeTo(old,0,1600,()=>{old.pause();old.removeAttribute('src');if(this.fading===old)this.fading=null;});}
+   this.watchTrack();});},
+ watchTrack(){clearInterval(this.musTimer);let prefetched=false;
+  this.musTimer=setInterval(()=>{const a=this.cur;if(!a||!prefs.music||a.paused)return;
+   if(!isFinite(a.duration)||!a.duration)return;const left=a.duration-a.currentTime;
+   if(left<12&&!prefetched){prefetched=true;this.loadTrack(this.peekTrack(),()=>{});} // baixa so a proxima, perto do fim
+   if(left<=1.6&&!this.switching)this.switchTrack();},250);},
+ switchTrack(){if(this.switching||this.musLoading)return;this.switching=true;this.playTrack(this.nextTrack(),1600);},
+ startMusic(){if(!prefs.music||this.musLoading)return;
+  if(this.cur){if(this.cur.paused){const p=this.cur.play();if(p&&p.catch)p.catch(()=>{});this.watchTrack();}return;}
+  this.playTrack(this.nextTrack(),1200);},
+ music(){}, // fundo e a playlist em rotacao (startMusic), sem sequenciador
+ setMusic(on){prefs.music=on;store.set('music',on);
+  if(on)this.startMusic();else{clearInterval(this.musTimer);if(this.cur){clearTimeout(this.cur._fadeT);this.cur.pause();}if(this.fading){clearTimeout(this.fading._fadeT);this.fading.pause();this.fading=null;}}
+  syncMusUI();},
+ setVolume(v){prefs.musicVol=clamp(v,0,1);store.set('musicVol',prefs.musicVol);
+  if(this.cur)this.cur.volume=prefs.musicVol*(this.cur._fade==null?1:this.cur._fade);
+  if(prefs.musicVol>0&&!prefs.music)this.setMusic(true);syncMusUI();}};
 
 function syncMusUI(){const on=prefs.music;const hb=$('#hMus');if(hb){hb.textContent=on?'🎵':'🔇';hb.setAttribute('aria-label',on?'Desligar música':'Ligar música');}
  const mb=$('#mMus');if(mb)mb.textContent=on?'🎵 Música':'🔇 Música';const mv=$('#mVol');if(mv&&document.activeElement!==mv)mv.value=Math.round(prefs.musicVol*100);}
