@@ -14,10 +14,11 @@ const TOOLDEF = [
 
 function transform(W, H) {
   const gap = S ? S.gap : 36;
-  const worldW = gap + 22;
-  const scale = Math.min(W / worldW, H / 26);
-  const ox = (W - worldW * scale) / 2 + 11 * scale;
-  const oy = H * 0.86; // y=0 (rio) perto da base
+  const worldW = gap + (W < 640 ? 15 : 22);
+  const scale = Math.min(W / worldW, H / 24);
+  const ox = (W - worldW * scale) / 2 + (worldW - gap) / 2 * scale;
+  // cena centrada na vertical: pista (y=10) um pouco acima do meio
+  const oy = H / 2 + 9.5 * scale;
   return { scale, X: x => ox + x * scale, Y: y => oy - y * scale,
            invX: px => (px - ox) / scale, invY: py => (oy - py) / scale };
 }
@@ -256,7 +257,34 @@ function drawTruck(c, x, y, ang, scale) {
   }
   c.restore();
 }
+
+function drawHUDCompact(c, W, H, s, truck) {
+  const dist = Math.max(0, Math.round(truck.x + 7));
+  const total = s.gap + 13;
+  c.fillStyle = 'rgba(16,24,44,.9)'; roundRect(c, 6, 6, W - 12, 40, 12); c.fill();
+  c.textAlign = 'left'; c.fillStyle = '#ffb02e'; c.font = 'bold 14px Arial';
+  c.fillText('Fase ' + (s.level + 1) + ' · ' + s.levelNome, 14, 31);
+  c.textAlign = 'right'; c.fillStyle = '#fff';
+  c.fillText('🚚 ' + dist + '/' + total + 'm', W - 14, 31);
+  c.textAlign = 'center'; c.fillStyle = 'rgba(16,24,44,.85)';
+  const mw = Math.min(W - 16, 440);
+  roundRect(c, W / 2 - mw / 2, 52, mw, 28, 10); c.fill();
+  c.fillStyle = '#ffe9a8'; c.font = 'bold 13px Arial';
+  c.fillText(s.msg, W / 2, 71);
+  if (s.phase === 'test' && s.lastTest && anim && anim.i >= s.lastTest.frames.length - 1) {
+    c.fillStyle = s.lastTest.win ? '#2eff8c' : '#ff7060';
+    c.font = '900 34px Georgia'; c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 10;
+    c.fillText(s.lastTest.win ? '🎉 ATRAVESSOU!' : '💥 CAIU!', W / 2, H * 0.3);
+    c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = 'bold 14px Arial';
+    c.fillText(s.lastTest.win
+      ? `Estresse máximo ${Math.round(s.lastTest.maxStress * 100)}% · custo $${s.custo}`
+      : `${s.lastTest.broken} peça(s) quebraram · estresse ${Math.round(s.lastTest.maxStress * 100)}%`,
+      W / 2, H * 0.3 + 28);
+  }
+}
+
 function drawHUD(c, W, H, s, truck) {
+  if (W < 640) return drawHUDCompact(c, W, H, s, truck);
   // título
   c.textAlign = 'left';
   c.fillStyle = '#fff'; c.font = '900 30px Georgia';
@@ -335,12 +363,17 @@ function panelHTML(s) {
 }
 
 function mount(el) {
+  document.body.classList.add('fullplay');
   el.innerHTML = `
   <style>
-    .pt-wrap{position:relative;color:#eef2ff}
-    .pt-canvas{display:block;width:100%;border-radius:14px;border:1px solid #44506e;background:#87a6d6;touch-action:none}
+    .pt-wrap{position:relative;color:#eef2ff;display:flex;flex-direction:column;gap:8px;
+      height:calc(100dvh - 132px);min-height:420px;
+      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    .pt-stage{position:relative;flex:1;min-height:0}
+    .pt-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:14px;
+      border:1px solid #44506e;background:#87a6d6;touch-action:none}
     .pt-panel{position:absolute;top:118px;right:12px;width:212px;background:rgba(13,20,38,.94);
-      border:1px solid #3a4a6e;border-radius:14px;padding:14px;font-size:14px}
+      border:1px solid #3a4a6e;border-radius:14px;padding:14px;font-size:14px;z-index:3}
     .pt-panel h3{margin:0 0 10px;font-size:16px}
     .pt-row{display:flex;justify-content:space-between;margin-top:7px}
     .pt-row.small,.pt-panel .small{font-size:12px;color:#b9c6e2}
@@ -348,40 +381,62 @@ function mount(el) {
     .pt-bar i{display:block;height:100%;border-radius:99px}
     .pt-tensao{height:12px;border-radius:99px;background:linear-gradient(90deg,#2eff8c,#ffd640,#ff7a2e,#ff3040)}
     .pt-test{width:100%;margin-top:14px;background:linear-gradient(180deg,#54e07a,#27b34c);color:#06280f;
-      border:0;border-radius:11px;padding:14px;font-family:inherit;font-size:18px;font-weight:900;cursor:pointer}
+      border:0;border-radius:11px;padding:14px;font-family:inherit;font-size:18px;font-weight:900;cursor:pointer;
+      touch-action:manipulation;-webkit-touch-callout:none}
     .pt-next{width:100%;margin-top:9px;background:linear-gradient(180deg,#ffd76e,#e8a93e);color:#2c1c04;
       border:0;border-radius:11px;padding:12px;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer}
     .pt-duo{display:flex;gap:8px;margin-top:9px}
     .pt-mini{flex:1;background:#26314e;color:#eef2ff;border:1px solid #44506e;border-radius:10px;
-      padding:10px 4px;font-family:inherit;font-size:14px;cursor:pointer}
+      padding:10px 4px;font-family:inherit;font-size:14px;cursor:pointer;touch-action:manipulation}
     .pt-custo{margin-top:12px;text-align:right;color:#b9c6e2;font-size:13px;line-height:1.5}
     .pt-custo b{color:#fff}
     .pt-fases{display:flex;gap:6px;margin-top:10px}
     .pt-fase{flex:1;background:#26314e;color:#b9c6e2;border:1px solid #44506e;border-radius:8px;
-      padding:7px 0;font-family:inherit;font-weight:bold;cursor:pointer}
+      padding:7px 0;font-family:inherit;font-weight:bold;cursor:pointer;touch-action:manipulation}
     .pt-fase.on{background:#e8a93e;color:#2c1c04;border-color:#e8a93e}
-    .pt-tools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;background:rgba(13,20,38,.92);
-      border:1px solid #3a4a6e;border-radius:14px;padding:9px}
-    .pt-tool{background:#1d2947;color:#dbe6ff;border:2px solid transparent;border-radius:11px;
-      padding:9px 10px;font-family:inherit;font-size:13px;cursor:pointer;text-align:center;min-width:74px}
-    .pt-tool .ic{display:block;font-size:24px}
+    .pt-tools{display:flex;gap:6px;background:rgba(13,20,38,.92);
+      border:1px solid #3a4a6e;border-radius:14px;padding:7px}
+    .pt-tool{flex:1;background:#1d2947;color:#dbe6ff;border:2px solid transparent;border-radius:11px;
+      padding:7px 4px;font-family:inherit;font-size:12px;cursor:pointer;text-align:center;
+      touch-action:manipulation;-webkit-touch-callout:none}
+    .pt-tool .ic{display:block;font-size:21px}
     .pt-tool.on{border-color:#ffb02e;background:#2c2412;color:#ffe2a8}
-    .pt-hint{position:absolute;left:12px;bottom:118px;background:rgba(13,20,38,.85);border-radius:99px;
-      padding:7px 14px;font-size:13px;color:#dbe6ff}
-    .pt-stress{position:absolute;right:236px;bottom:14px;background:rgba(13,20,38,.9);border-radius:11px;
-      padding:9px 14px;font-size:14px}
+    .pt-hint{position:absolute;left:12px;bottom:12px;background:rgba(13,20,38,.85);border-radius:99px;
+      padding:7px 14px;font-size:13px;color:#dbe6ff;pointer-events:none}
+    .pt-stress{position:absolute;right:12px;bottom:12px;background:rgba(13,20,38,.9);border-radius:11px;
+      padding:9px 14px;font-size:14px;pointer-events:none}
     .pt-stress b{color:#ff9a5c}
+    .pt-rotate{display:none;position:absolute;top:88px;left:50%;transform:translateX(-50%);
+      background:rgba(13,20,38,.8);color:#cfe0ff;border:1px solid rgba(255,176,46,.55);
+      border-radius:99px;padding:4px 12px;font-size:12px;pointer-events:none;white-space:nowrap;z-index:2}
+    @media(orientation:portrait) and (pointer:coarse){.pt-rotate{display:block}}
     @media(max-width:820px){
-      .pt-panel{position:static;width:auto;margin-top:10px}
-      .pt-tools{position:static;margin-top:10px;flex-wrap:wrap}
-      .pt-tool{flex:1;min-width:60px}
-      .pt-hint{display:none}.pt-stress{right:12px}
+      .pt-hint{display:none}
+      .pt-panel{position:static;width:auto;padding:9px 12px;display:grid;
+        grid-template-columns:1fr 1fr;column-gap:16px;align-items:center}
+      .pt-panel h3,.pt-bar,.pt-tensao,.pt-panel .small{display:none}
+      .pt-row{margin-top:3px;font-size:13px}
+      .pt-test{grid-column:1/-1;margin-top:8px;padding:11px;font-size:16px}
+      .pt-next{grid-column:1/-1;margin-top:6px;padding:9px}
+      .pt-duo{margin-top:6px}
+      .pt-custo{margin-top:6px;text-align:left;font-size:12px}
+      .pt-custo br{display:none}
+      .pt-fases{margin-top:6px}
+      .pt-tool{font-size:11px;padding:6px 2px}
+      .pt-tool .ic{font-size:19px}
+    }
+    @media(max-height:500px) and (orientation:landscape){
+      .pt-panel{top:64px;width:178px;padding:10px;font-size:12px}
+      .pt-test{padding:9px;font-size:15px;margin-top:8px}
     }
   </style>
   <div class="pt-wrap">
-    <canvas class="pt-canvas" width="1280" height="720"></canvas>
-    <div class="pt-hint">💡 Arraste para construir · Clique em um nó para mover</div>
-    <div class="pt-stress" hidden></div>
+    <div class="pt-stage">
+      <canvas class="pt-canvas"></canvas>
+      <div class="pt-rotate">↻ Vire o celular pra ponte ficar maior</div>
+      <div class="pt-hint">💡 Arraste para construir · Clique em um nó para mover</div>
+      <div class="pt-stress" hidden></div>
+    </div>
     <div class="pt-tools">${TOOLDEF.map(([id, ic, nome]) =>
       `<button type="button" class="pt-tool ${id === tool ? 'on' : ''}" data-tool="${id}"><span class="ic">${ic}</span>${nome}</button>`).join('')}
     </div>
@@ -389,6 +444,18 @@ function mount(el) {
   </div>`;
   const canvas = el.querySelector('.pt-canvas');
   const c = canvas.getContext('2d');
+  const view = { w: 1280, h: 720 };
+  const fit = () => {
+    const r = canvas.getBoundingClientRect();
+    if (r.width < 10) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    view.w = r.width; view.h = r.height;
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  fit(); window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
   const side = el.querySelector('.pt-side');
   const stressEl = el.querySelector('.pt-stress');
   let lastPanel = '';
@@ -405,7 +472,7 @@ function mount(el) {
           stressEl.innerHTML = `Estresse máx.: <b>${Math.round(mx * 100)}%</b>`;
         }
       } else stressEl.hidden = true;
-      draw(c, canvas.width, canvas.height, t || 0);
+      draw(c, view.w, view.h, t || 0);
       const html = panelHTML(S);
       if (html !== lastPanel) {
         lastPanel = html; side.innerHTML = html;
@@ -426,12 +493,13 @@ function mount(el) {
   });
   const pos = e => {
     const r = canvas.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width * canvas.width;
-    const py = (e.clientY - r.top) / r.height * canvas.height;
-    const tr = transform(canvas.width, canvas.height);
+    const px = (e.clientX - r.left) / r.width * view.w;
+    const py = (e.clientY - r.top) / r.height * view.h;
+    const tr = transform(view.w, view.h);
     return { x: Math.round(tr.invX(px) * 2) / 2, y: Math.round(tr.invY(py) * 2) / 2 };
   };
   canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
     if (!S || S.phase !== 'build') return;
     canvas.setPointerCapture(e.pointerId);
     const p = pos(e);
