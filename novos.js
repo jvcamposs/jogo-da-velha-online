@@ -9,6 +9,8 @@ const GAMES={
  'defesa-da-torre':require('./novos-torre'),
  'escape-room':require('./novos-escape'),
  'telefone-desenhado':require('./novos-telefone'),
+ 'fuga-do-museu':require('./novos-museu'),
+ 'construtor-de-pontes':require('./novos-pontes'),
 };
 const rooms=new Map();
 const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika'];

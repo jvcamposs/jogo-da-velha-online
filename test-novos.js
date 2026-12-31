@@ -88,6 +88,47 @@ function sim(r,seconds){
  assert.ok(JSON.stringify(v).length>100);
  console.log('telefone ok: terminou com revelação/votação');
 }
+
+// --- Fuga do Museu: bots parceiros roubam as 5 e escapam; laser dispara alarme
+{
+ const r=room('fuga-do-museu',2);
+ const g=GAMES['fuga-do-museu'];
+ // humano fica parado na entrada; bots fazem o serviço
+ sim(r,200);
+ const v=g.view(r.state,0);
+ assert.strictEqual(v.stolen,5,'bots deveriam roubar as 5, roubaram '+v.stolen);
+ assert.ok(v.thieves[1].escaped&&v.thieves[2].escaped,'bots deveriam escapar');
+ // laser: atravessar correndo dispara alarme
+ const r2=room('fuga-do-museu',0);
+ const t=r2.state.thieves[0]; t.x=12.8; t.y=5.6;
+ _.act(r2,r2.players[0],'input',[0,1,true,false,false]);
+ sim(r2,2);
+ assert.ok(r2.state.alarm>0||r2.state.log.some(m=>/Laser/.test(m)),'laser deveria disparar alarme');
+ console.log('museu ok: 5 relíquias, bots escaparam, laser alarma');
+}
+// --- Construtor de Pontes: exemplo vence nas 5 fases, ponte fraca quebra
+{
+ const r=room('construtor-de-pontes',0);
+ const g=GAMES['construtor-de-pontes'];
+ for(let lv=0;lv<5;lv++){
+  _.act(r,r.players[0],'level',[lv]);
+  _.act(r,r.players[0],'exemplo',[]);
+  const v=g.view(r.state,0);
+  assert.ok(v.custo<=v.budget,'exemplo fase '+(lv+1)+' estourou orçamento: '+v.custo+'/'+v.budget);
+  _.act(r,r.players[0],'test',[]);
+  assert.ok(r.state.lastTest.win,'exemplo fase '+(lv+1)+' deveria atravessar');
+  assert.ok(r.state.lastTest.frames.length>50,'teste deveria gerar quadros');
+  _.act(r,r.players[0],'edit',[]);
+ }
+ // só pista reta de madeira: quebra/cai
+ _.act(r,r.players[0],'level',[0]);
+ for(let x=0;x<18;x+=3)_.act(r,r.players[0],'beam',[x,10,x+3,10,'madeira']);
+ _.act(r,r.players[0],'test',[]);
+ assert.ok(!r.state.lastTest.win,'ponte fraca não deveria atravessar');
+ assert.ok(r.state.lastTest.broken>0,'ponte fraca deveria quebrar peças');
+ console.log('pontes ok: exemplo vence 5 fases, ponte fraca quebra');
+}
+
 // --- HTTP: health, cards, páginas novas 200, removidas 404
 (async()=>{
  const {server}=require('./server');
@@ -96,14 +137,14 @@ function sim(r,seconds){
  try{
   const health=await (await fetch(base+'/health')).json();
   assert.strictEqual(health.ok,true);
-  assert.strictEqual(health.games,37,'catálogo deveria ter 37 jogos, tem '+health.games);
+  assert.strictEqual(health.games,39,'catálogo deveria ter 39 jogos, tem '+health.games);
   const games=await (await fetch(base+'/api/games')).json();
   const titles=games.map(g=>g.title);
-  for(const t of ['Cozinha Caótica','Defesa da Torre','Escape Room','Telefone Desenhado','Jogo da Paulista'])
+  for(const t of ['Cozinha Caótica','Defesa da Torre','Escape Room','Telefone Desenhado','Jogo da Paulista','Fuga do Museu','Construtor de Pontes'])
    assert.ok(titles.includes(t),'card faltando: '+t);
   for(const t of ['Motoboy Express','Fuga na Marginal','Rei da Baliza','Entrega em Jundiaí','Ônibus Lotado','Blitz','Drift na Serra','Corrida de Ônibus'])
    assert.ok(!titles.includes(t),'card removido ainda presente: '+t);
-  for(const p of ['cozinha-caotica','defesa-da-torre','escape-room','telefone-desenhado','novos','paulista']){
+  for(const p of ['cozinha-caotica','defesa-da-torre','escape-room','telefone-desenhado','fuga-do-museu','construtor-de-pontes','novos','paulista']){
    const res=await fetch(base+'/a/'+p+'.html');
    assert.strictEqual(res.status,200,'página nova deveria responder 200: '+p);
   }
