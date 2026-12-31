@@ -187,135 +187,213 @@ const BOX=new T3.BoxGeometry(1,1,1),CYL=new T3.CylinderGeometry(1,1,1,14),CONE=n
 const _m=new T3.Matrix4(),_q=new T3.Quaternion(),_e=new T3.Euler(),_v=new T3.Vector3(),_s=new T3.Vector3();
 function M(x,y,z,ry=0,sx=1,sy=1,sz=1,rx=0,rz=0){_e.set(rx,ry,rz,'YXZ');_q.setFromEuler(_e);return _m.clone().compose(_v.set(x,y,z),_q,_s.set(sx,sy,sz));}
 function Merger(){const P=[],N=[],Cc=[],U=[];let useUV=false;return{
- add(geo,mat,color,uvf){const g=(geo.index?geo.toNonIndexed():geo.clone());g.applyMatrix4(mat);const p=g.attributes.position.array,n=g.attributes.normal.array,uv=g.attributes.uv?g.attributes.uv.array:null;const col=new T3.Color(color);
-  for(let i=0;i<p.length/3;i++){P.push(p[i*3],p[i*3+1],p[i*3+2]);N.push(n[i*3],n[i*3+1],n[i*3+2]);Cc.push(col.r,col.g,col.b);if(uvf){useUV=true;const r=uvf(i,uv?uv[i*2]:0,uv?uv[i*2+1]:0);U.push(r[0],r[1]);}else U.push(0,0);}g.dispose();},
+ add(geo,mat,color,uvf){const g=(geo.index?geo.toNonIndexed():geo.clone());g.applyMatrix4(mat);const p=g.attributes.position.array,n=g.attributes.normal.array,uv=g.attributes.uv?g.attributes.uv.array:null;const col=color==null?null:new T3.Color(color);const ca=g.attributes.color?g.attributes.color.array:null;
+  for(let i=0;i<p.length/3;i++){P.push(p[i*3],p[i*3+1],p[i*3+2]);N.push(n[i*3],n[i*3+1],n[i*3+2]);if(col)Cc.push(col.r,col.g,col.b);else Cc.push(ca?ca[i*3]:1,ca?ca[i*3+1]:1,ca?ca[i*3+2]:1);if(uvf){useUV=true;const r=uvf(i,uv?uv[i*2]:0,uv?uv[i*2+1]:0);U.push(r[0],r[1]);}else U.push(0,0);}g.dispose();},
  build(){const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(P,3));g.setAttribute('normal',new T3.Float32BufferAttribute(N,3));g.setAttribute('color',new T3.Float32BufferAttribute(Cc,3));if(useUV)g.setAttribute('uv',new T3.Float32BufferAttribute(U,2));g.computeBoundingSphere();return g;},
  get count(){return P.length/3;}};}
 
-/* ---------- carros originais ---------- */
+/* ---------- carros originais: carroceria "lofted" (seções arredondadas, sem caixa) ---------- */
 const SHAPES=[{L:4.4,W:1.9,H:.52,cl:1.7,ch:.46,cz:-.25,wing:2,wr:.36},{L:4.8,W:2.0,H:.62,cl:1.55,ch:.44,cz:-.55,wing:1,wr:.39,scoop:1},
  {L:4.55,W:2.02,H:.42,cl:1.45,ch:.4,cz:.05,wing:2,wr:.37,wedge:1},{L:3.9,W:1.85,H:.6,cl:1.95,ch:.54,cz:-.4,wing:1,wr:.34},
  {L:4.5,W:2.18,H:.52,cl:1.6,ch:.45,cz:-.25,wing:2,wr:.38,flare:1},{L:5.0,W:2.05,H:.72,cl:1.7,ch:.58,cz:.45,wing:0,wr:.43,bed:1},
  {L:4.7,W:2.02,H:.78,cl:2.5,ch:.62,cz:-.15,wing:0,wr:.44,suv:1},{L:4.95,W:1.95,H:.55,cl:2.0,ch:.48,cz:-.3,wing:1,wr:.37,sedan:1},
  {L:4.25,W:1.9,H:.46,cl:1.35,ch:.34,cz:-.45,wing:1,wr:.36,roadster:1},{L:2.15,W:.62,H:.5,cl:.8,ch:.5,cz:0,wing:0,wr:.34,moto:1}];
+/* proporções reais por classe: altura do nariz/capô/cintura/traseira/teto, cabine, tumblehome */
+const BODY=[
+ {yb:.24,nose:.60,hood:.80,belt:.87,deck:.92,roof:1.30,tum:.84},            // tuner JDM
+ {yb:.26,nose:.76,hood:.90,belt:.94,deck:.97,roof:1.33,tum:.86},            // muscle
+ {yb:.20,nose:.46,hood:.64,belt:.78,deck:.85,roof:1.16,tum:.80},            // superesportivo
+ {yb:.25,nose:.64,hood:.82,belt:.91,deck:.97,roof:1.43,tum:.87,hatch:1},    // hot hatch
+ {yb:.23,nose:.58,hood:.78,belt:.86,deck:.91,roof:1.28,tum:.82},            // wide-body
+ {yb:.34,nose:.84,hood:1.00,belt:1.06,deck:1.08,roof:1.72,tum:.90},         // pickup
+ {yb:.34,nose:.88,hood:1.04,belt:1.13,deck:1.16,roof:1.74,tum:.91,suv:1},  // SUV
+ {yb:.26,nose:.66,hood:.84,belt:.91,deck:.96,roof:1.40,tum:.86},            // sedã de luxo
+ {yb:.23,nose:.54,hood:.72,belt:.81,deck:.87,roof:0,tum:.83},               // roadster
+ {yb:.2,nose:.6,hood:.7,belt:.8,deck:.85,roof:1.2,tum:.85}];
 const _wear=pbrMaps(.5);
-const carMat=new T3.MeshPhysicalMaterial({vertexColors:true,metalness:.35,roughness:.34,roughnessMap:_wear.rough,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.6});
+const carMat=new T3.MeshPhysicalMaterial({vertexColors:true,metalness:.16,roughness:.38,roughnessMap:_wear.rough,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:2.2});
 const emMat=new T3.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+/* spline Catmull-Rom 2D p/ perfil da seção; loft = anéis suaves ao longo do comprimento */
+function spline2(keys,n){const out=[],K=[keys[0],...keys,keys[keys.length-1]];
+ for(let i=1;i<K.length-2;i++)for(let j=0;j<n;j++){const t=j/n,t2=t*t,t3=t2*t,p0=K[i-1],p1=K[i],p2=K[i+1],p3=K[i+2];
+  out.push([.5*((2*p1[0])+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+            .5*((2*p1[1])+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)]);}
+ out.push(keys[keys.length-1]);return out;}
+function ringPts(hw,yb,yt,tum,crown,lite){const h=Math.max(.05,yt-yb);
+ const half=spline2([[0,yb],[.55*hw,yb],[.88*hw,yb+h*.05],[hw,yb+h*.24],[hw,yb+h*.55],[.985*hw,yb+h*.8],[(tum+.07)*hw,yt-h*.04],[.64*hw,yt+crown*.72],[0,yt+crown]],lite?2:3);
+ const pts=half.map(p=>[Math.max(0,p[0]),Math.max(yb-.01,p[1])]);
+ for(let i=pts.length-2;i>=1;i--)pts.push([-pts[i][0],pts[i][1]]);return pts;}
+function loftGeo(secs){ /* secs: [{z,pts:[[x,y],...]}] mesmo nº de pontos */
+ const n=secs[0].pts.length,pos=[],idx=[];
+ secs.forEach(s=>s.pts.forEach(p=>pos.push(p[0],p[1],s.z)));
+ for(let i=0;i<secs.length-1;i++)for(let j=0;j<n;j++){const a=i*n+j,b=i*n+(j+1)%n,c=(i+1)*n+j,d=(i+1)*n+(j+1)%n;idx.push(a,c,b,b,c,d);}
+ const cap=(si,flip)=>{const s=secs[si];let cx=0,cy=0;s.pts.forEach(p=>{cx+=p[0];cy+=p[1];});cx/=n;cy/=n;
+  const ci=pos.length/3;pos.push(cx,cy,s.z);for(let j=0;j<n;j++){const a=si*n+j,b=si*n+(j+1)%n;if(flip)idx.push(ci,b,a);else idx.push(ci,a,b);}};
+ cap(0,true);cap(secs.length-1,false);
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(pos,3));
+ g.setIndex(idx);g.computeVertexNormals();return g;}
+function loftFromKeys(keys,lite){ /* keys: [z,hw,yb,yt,tum,crown] -> seções interpoladas suaves */
+ const secs=[],per=lite?2:3;
+ for(let i=0;i<keys.length-1;i++)for(let j=0;j<per;j++){const t=j/per,s=t*t*(3-2*t),a=keys[i],b=keys[i+1];
+  const v=k=>a[k]+(b[k]-a[k])*s;secs.push({z:v(0),pts:ringPts(v(1),v(2),v(3),v(4),v(5),lite)});}
+ const L=keys[keys.length-1];secs.push({z:L[0],pts:ringPts(L[1],L[2],L[3],L[4],L[5],lite)});
+ return loftGeo(secs);}
+function limb(m,x1,y1,z1,x2,y2,z2,r,col){const d=new T3.Vector3(x2-x1,y2-y1,z2-z1),len=d.length();
+ const q=new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0,1,0),d.normalize());
+ const mat=new T3.Matrix4().compose(new T3.Vector3((x1+x2)/2,(y1+y2)/2,(z1+z2)/2),q,new T3.Vector3(r,len,r));
+ m.add(CYL,mat,col);}
+const _torCache={};const torGeo=(R,t,arc)=>{const k=R.toFixed(3)+','+t.toFixed(3)+','+(arc||0);
+ return _torCache[k]||(_torCache[k]=new T3.TorusGeometry(R,t,10,26,arc||Math.PI*2));};
+function addWheel(m,x,z,wr,RIM,lite,flare){const TI=0x0a0a0b,CB=0x14151b,CH=0xf2f4fa,sx=Math.sign(x)||1;
+ m.add(CYL,M(x,wr,z,0,wr*1.04,.05,wr*1.04,0,Math.PI/2),0x050506);              // fundo da caixa de roda
+ m.add(torGeo(wr*1.1,.05,Math.PI),M(x+sx*.1,wr,z,Math.PI/2,1,1,1),flare?CB:0x1c1d24); // arco do para-lama
+ m.add(torGeo(wr*.79,wr*.23),M(x,wr,z,Math.PI/2,1,1,1),TI);                    // pneu
+ m.add(CYL,M(x,wr,z,0,wr*.84,lite?.2:.26,wr*.84,0,Math.PI/2),0x101114);        // lateral do pneu
+ m.add(CYL,M(x+sx*.06,wr,z,0,wr*.44,.07,wr*.44,0,Math.PI/2),0x9aa0ae);         // disco de freio
+ m.add(SPH,M(x+sx*.1,wr+wr*.3,z+wr*.3,0,.045,wr*.2,.09),0xff2030);             // pinça
+ m.add(CYL,M(x+sx*.08,wr,z,0,wr*.6,.16,wr*.6,0,Math.PI/2),0x23252e);           // barril do aro
+ m.add(torGeo(wr*.6,.028),M(x+sx*.16,wr,z,Math.PI/2,1,1,1),CH);                // lábio cromado do aro
+ const spokes=lite?5:5;
+ for(let k=0;k<spokes;k++){const a=k/spokes*Math.PI*2+.3;
+  m.add(BOX,M(x+sx*.15,wr+Math.sin(a)*wr*.3,z+Math.cos(a)*wr*.3,0,.055,wr*.66,.1,Math.PI/2-a),RIM);} // raios
+ m.add(CYL,M(x+sx*.17,wr,z,0,wr*.17,.07,wr*.17,0,Math.PI/2),CH);}             // cubo
+/* carroceria completa (jogador/bots e, com lite=1, trânsito civil) */
+function addCarBody(m,o){const {L,W,wr,bp,cz,cl,paint:P,lite}=o,hw=W/2,hl=L/2;
+ const D=0x0b0c12,GL=0x10203a,CB=0x14151b,CH=0xf2f4fa,RIM=o.rim;
+ const wz=hl-.85;
+ /* monobloco lofted: nariz baixo e afunilado, capô inclinado, cintura, ancas sobre as rodas, traseira curta */
+ const bk=[[-hl-.03,hw*.8,bp.yb+.12,bp.deck-.1,bp.tum,.03],
+  [-hl+.16,hw*.95,bp.yb+.03,bp.deck,bp.tum,.035],
+  [-wz,hw,bp.yb,bp.belt+.035,bp.tum,.04],
+  [cz-cl*.3,hw*.975,bp.yb,bp.belt,bp.tum,.04],
+  [0,hw*.955,bp.yb,bp.belt-.015,bp.tum,.035],
+  [wz*.55,hw*.97,bp.yb,bp.hood+.05,bp.tum,.04],
+  [wz,hw,bp.yb,bp.hood+.045,bp.tum,.04],
+  [hl-.42,hw*.945,bp.yb+.02,bp.hood-.05,bp.tum,.03],
+  [hl-.1,hw*.875,bp.yb+.09,bp.nose+.11,bp.tum,.025],
+  [hl+.07,hw*.68,bp.yb+.17,bp.nose,bp.tum,.02]];
+ m.add(loftFromKeys(bk,lite),M(0,0,0),P);
+ m.add(SPH,M(0,bp.yb+.02,0,0,hw*.92,.09,hl*.86),D);                              // assoalho escuro
+ for(const sx of [-1,1]){
+  m.add(CYL,M(sx*(hw-.04),bp.yb+.05,0,0,.075,L*.46,.075,Math.PI/2),CB);        // saia lateral arredondada
+  m.add(CYL,M(sx*(hw+.005),bp.belt-.03,cz+.1,0,.016,cl*.95,.016,Math.PI/2),o.chrome?CH:CB); // friso da cintura
+  if(!lite){m.add(BOX,M(sx*(hw+.002),bp.belt-.3,cz+cl*.42,0,.014,.44,.02),CB); // linha da porta
+   m.add(BOX,M(sx*(hw+.002),bp.belt-.3,cz-cl*.52,0,.014,.44,.02),CB);
+   m.add(CYL,M(sx*(hw+.01),bp.belt-.13,cz-cl*.28,0,.02,.24,.02,Math.PI/2),CB);} // maçaneta
+  /* espelho: haste + carcaça arredondada + vidro */
+  limb(m,sx*hw*.9,bp.belt+.1,cz+cl*.52,sx*(hw+.1),bp.belt+.2,cz+cl*.52,.025,CB);
+  m.add(SPH,M(sx*(hw+.15),bp.belt+.22,cz+cl*.52,0,.1,.075,.17),P);
+  m.add(SPH,M(sx*(hw+.15),bp.belt+.22,cz+cl*.52-.13,0,.085,.06,.05),GL);
+ }
+ /* frente: grade, faróis-lente, entradas de ar, splitter */
+ const gw=o.bigGrille?.34:.26;
+ m.add(SPH,M(0,bp.nose-.03,hl-.07,0,hw*gw*2,.14,.09),D);
+ for(const dy of[-.05,.04])m.add(CYL,M(0,bp.nose-.03+dy,hl+.07,0,.02,hw*gw*1.7,.02,0,Math.PI/2),CH);
+ m.add(SPH,M(0,bp.nose+.1,hl+.05,0,.07,.05,.04),CH);                            // emblema
+ for(const sx of [-1,1]){
+  m.add(SPH,M(sx*hw*.68,bp.hood-.11,hl-.22,sx*-.38,.27,.085,.14),D);             // carcaça do farol
+  m.add(SPH,M(sx*hw*.7,bp.yb+.16,hl-.14,sx*-.3,.26,.11,.11),D);                  // entrada de ar
+ }
+ if(o.splitter)m.add(SPH,M(0,.15,hl-.02,0,hw*.96,.04,.3),CB);
+ m.add(SPH,M(0,bp.yb+.18,hl+.06,0,.24,.08,.03),0xe8e8f0);                       // placa dianteira
+ m.add(SPH,M(0,(bp.deck+bp.yb)/2+.02,-hl+.03,0,hw*.84,(bp.deck-bp.yb)*.48,.14),P);
+ /* traseira: difusor, escapamentos, placa */
+ m.add(SPH,M(0,bp.yb+.08,-hl+.02,0,hw*.8,.13,.18),CB);
+ if(!lite)for(let k=-2;k<=2;k++)m.add(BOX,M(k*hw*.3,bp.yb+.06,-hl-.1,0,.04,.2,.3,-.25),CB);
+ m.add(SPH,M(0,bp.deck-.34,-hl-.06,0,.17,.055,.025),0xe8e8f0);
+ const ex=o.centerExhaust?[-.16,.16]:[-.36,.36];
+ for(const exx of ex){m.add(CYL,M(exx,.24,-hl-.08,0,.075,.24,.075,Math.PI/2),CH);
+  m.add(CYL,M(exx,.24,-hl-.19,0,.055,.05,.055,Math.PI/2),0x050505);}
+ /* cabine de vidro lofted + teto pintado + colunas */
+ if(bp.roof>0){
+  const steep=bp.hatch||bp.suv,rb=cz-cl/2-(steep?.3:.44),fb=cz+cl/2+.5;
+  const ck=[[rb,hw*.79,bp.belt-.09,bp.belt+.02,.9,.01],
+   [cz-cl/2-(steep?.12:.3),hw*.75,bp.belt-.09,bp.roof-.14,.88,.02],
+   [cz-cl*.34,hw*.71,bp.belt-.09,bp.roof-.015,.86,.03],
+   [cz+cl*.3,hw*.71,bp.belt-.09,bp.roof-.03,.86,.03],
+   [cz+cl/2+.34,hw*.76,bp.belt-.09,bp.belt+(bp.roof-bp.belt)*.42,.88,.015],
+   [fb,hw*.82,bp.belt-.09,bp.belt+.02,.9,.01]];
+  m.add(loftFromKeys(ck,lite),M(0,0,0),GL);
+  m.add(SPH,M(0,bp.roof+.005,cz-.02,0,hw*.73,.11,cl*.42),P);                    // teto curvo pintado
+  for(const sx of [-1,1]){
+   limb(m,sx*hw*.8,bp.belt,fb-.1,sx*hw*.7,bp.roof-.06,cz+cl*.34,.028,P);       // coluna A
+   limb(m,sx*hw*.78,bp.belt,rb+.08,sx*hw*.7,bp.roof-.06,cz-cl*.36,.04,P);      // coluna C
+   if(!lite)m.add(BOX,M(sx*hw*.745,(bp.belt+bp.roof)/2,cz-.05,0,.03,bp.roof-bp.belt-.04,.07),CB); // coluna B
+  }
+  if(o.roofScoop)m.add(SPH,M(0,bp.roof+.05,cz+.1,0,.14,.045,.22),CB);
+  if(bp.suv)for(const sx of [-1,1])m.add(CYL,M(sx*hw*.55,bp.roof+.09,cz,0,.03,cl*.85,.03,Math.PI/2),CB); // rack
+ }else{ /* roadster: cockpit aberto, bancos, para-brisa */
+  m.add(SPH,M(0,bp.belt-.04,cz-.1,0,hw*.72,.14,cl*.62),CB);
+  for(const sx of [-1,1]){m.add(SPH,M(sx*hw*.36,bp.belt+.08,cz-.28,0,.26,.3,.14),0x23242e);
+   m.add(SPH,M(sx*hw*.36,bp.belt+.34,cz-.44,0,.16,.14,.11),0x23242e);}
+  m.add(SPH,M(0,bp.belt+.24,cz+cl*.52,0,hw*.74,.3,.07,-.5),GL);
+  for(const sx of [-1,1])m.add(SPH,M(sx*hw*.5,bp.belt+.1,-hl+.42,0,.2,.12,.3),P); // corcovas atrás dos bancos
+ }
+ if(o.scoop){m.add(SPH,M(0,bp.hood+.07,hl-1.2,0,.34,.13,.52),P);
+  m.add(SPH,M(0,bp.hood+.08,hl-.72,0,.26,.09,.1),0x050505);}
+ if(o.bed){const bz=-hl+L*.21;
+  m.add(SPH,M(0,bp.deck-.16,bz,0,hw*.82,.1,L*.2),CB);                           // fundo da caçamba
+  for(const sx of [-1,1]){m.add(SPH,M(sx*hw*.9,bp.deck+.02,bz,0,.09,.22,L*.21),P);
+   m.add(CYL,M(sx*hw*.9,bp.deck+.22,bz,0,.045,L*.42,.045,Math.PI/2),CB);}      // borda da caçamba
+  m.add(SPH,M(0,bp.deck+.02,-hl+.06,0,hw*.9,.22,.08),P);}                       // tampa traseira
+ if(o.stripes&&!lite)for(const sx of [-.15,.15]){
+  m.add(SPH,M(sx,bp.hood+.045,hl-.85,0,.11,.025,.85,.06),CB);
+  if(bp.roof>0)m.add(SPH,M(sx,bp.roof+.06,cz-.02,0,.11,.025,cl*.36),CB);
+  m.add(SPH,M(sx,bp.deck+.045,-hl+.55,0,.11,.025,.55,-.05),CB);}
+ /* aerofólio GT curvo / ducktail */
+ if(o.wing===2){for(const sx of [-1,1]){limb(m,sx*hw*.55,bp.deck,-hl+.34,sx*hw*.55,bp.deck+.36,-hl+.26,.03,CB);
+   m.add(SPH,M(sx*(hw+.01),bp.deck+.4,-hl+.26,0,.018,.07,.15),CB);}
+  m.add(SPH,M(0,bp.deck+.42,-hl+.26,0,hw*.92,.024,.16,-.12),CB);}
+ else if(o.wing===1)m.add(SPH,M(0,bp.deck+.03,-hl+.2,0,hw*.88,.045,.17,-.16),P);
+ for(const sx of [-1,1])for(const sz of [-1,1])
+  addWheel(m,sx*(hw-.04+(o.flare?.05:0)),sz*wz,wr,RIM,lite,o.flare);
+ return {wz};}
 function motoGeo(hex,opt){const m=Merger(),P=hex,D=0x0b0c12,CB=0x14151b,TI=0x0a0a0a,CH=0xf2f4fa;
  const RIM=[0xd6dae6,0xe8c66a,0x00e5ff,0x1a1a22][(opt&&opt.wheels)||0];
- for(const sz of [-1,1]){const z=sz*.78;m.add(TOR,M(0,.34,z,0,.34,.34,.34,0,Math.PI/2),TI);
-  m.add(CYL,M(0,.34,z,0,.2,.09,.2,0,Math.PI/2),RIM);m.add(CYL,M(.05,.34,z,0,.13,.1,.13,0,Math.PI/2),0x8a8f9e);
-  for(let k=0;k<5;k++){const a=k/5*Math.PI*2;m.add(BOX,M(0,.34+Math.sin(a)*.16,z+Math.cos(a)*.16,a,.05,.3,.06),0x2a2d38);}}
- m.add(BOX,M(0,.42,-.1,.0,.16,.3,1.15,-.12),CB);                       // quadro/motor
- m.add(SPH,M(0,.78,.22,0,.24,.22,.52),P);                              // tanque
- m.add(BOX,M(0,.86,-.42,0,.3,.1,.62,.18),CB);                          // banco
- m.add(BOX,M(0,.98,-.78,0,.26,.08,.34,.42),P);                         // rabeta
- m.add(BOX,M(0,.82,.72,0,.34,.5,.5,-.5),P);                            // carenagem frontal
- m.add(BOX,M(0,1.06,.62,0,.3,.34,.06,-.55),0x9fd8ff);                  // bolha
- for(const sx of [-1,1]){m.add(CYL,M(sx*.09,.62,.72,0,.035,.75,.035,.5),CH); // garfo
-  m.add(BOX,M(sx*.3,1.02,.42,0,.34,.05,.05),CB);                       // guidao
-  m.add(BOX,M(sx*.36,1.14,.4,0,.16,.1,.04),CB);}                       // espelhos
- m.add(CYL,M(.17,.38,-.55,0,.07,.62,.07,Math.PI/2-.18),CH);            // escapamento
- // piloto: torso inclinado, capacete, bracos e pernas
- m.add(BOX,M(0,1.18,-.18,0,.42,.62,.3,.62),0x1c1e28);
- m.add(SPH,M(0,1.52,.14,0,.19,.2,.2),P);m.add(BOX,M(0,1.5,.3,0,.3,.1,.08),0x0a1424);
- for(const sx of [-1,1]){m.add(BOX,M(sx*.3,1.22,.12,0,.11,.11,.62,.5),0x1c1e28);
-  m.add(BOX,M(sx*.24,.82,-.3,0,.13,.5,.16,.35),0x23242e);m.add(BOX,M(sx*.24,.48,-.18,0,.11,.42,.13,-.3),0x14151b);}
+ for(const sz of [-1,1]){const z=sz*.78;
+  m.add(torGeo(.26,.085),M(0,.34,z,Math.PI/2,1,1,1),TI);
+  m.add(CYL,M(0,.34,z,0,.2,.07,.2,0,Math.PI/2),0x23252e);
+  for(let k=0;k<5;k++){const a=k/5*Math.PI*2;
+   m.add(BOX,M(0,.34+Math.sin(a)*.13,z+Math.cos(a)*.13,0,.04,.3,.05,Math.PI/2-a),RIM);}
+  m.add(CYL,M(0,.34,z,0,.06,.1,.06,0,Math.PI/2),CH);}
+ m.add(SPH,M(0,.52,-.05,0,.17,.26,.55),CB);                                     // motor/quadro
+ m.add(SPH,M(0,.8,.18,0,.23,.2,.48),P);                                         // tanque curvo
+ m.add(SPH,M(0,.88,-.42,0,.16,.09,.4,.14),CB);                                  // banco
+ m.add(SPH,M(0,1.0,-.8,0,.13,.08,.3,.4),P);                                     // rabeta levantada
+ m.add(SPH,M(0,.78,.66,0,.2,.34,.42,-.42),P);                                   // carenagem frontal curva
+ m.add(SPH,M(0,1.04,.58,0,.17,.24,.05,-.55),0x9fd8ff);                          // bolha
+ for(const sx of [-1,1]){limb(m,sx*.09,.34,.78,sx*.09,1.0,.5,.032,CH);          // garfo
+  limb(m,sx*.05,1.02,.48,sx*.34,1.04,.42,.025,CB);                              // guidão
+  m.add(SPH,M(sx*.4,1.16,.42,0,.09,.06,.03),CB);                                // espelho
+  limb(m,sx*.12,.5,-.1,sx*.1,.34,-.78,.04,CB);}                                 // balança
+ m.add(CYL,M(.18,.4,-.55,0,.065,.6,.065,Math.PI/2-.16),CH);                     // escapamento
+ /* piloto com formas arredondadas */
+ m.add(SPH,M(0,1.16,-.14,0,.22,.34,.26,.6),0x1c1e28);                           // torso inclinado
+ m.add(SPH,M(0,1.5,.16,0,.19,.2,.2),P);                                         // capacete
+ m.add(SPH,M(0,1.48,.3,0,.16,.09,.08),0x0a1424);                                // viseira
+ for(const sx of [-1,1]){limb(m,sx*.24,1.32,.02,sx*.32,1.04,.42,.055,0x1c1e28); // braço
+  limb(m,sx*.18,.98,-.34,sx*.26,.68,-.05,.075,0x23242e);                        // coxa
+  limb(m,sx*.26,.68,-.05,sx*.22,.42,-.3,.06,0x14151b);}                         // canela/bota
  return m.build();}
 function carGeo(mi,hex,opt){opt=opt||{};const s=SHAPES[mi];if(s.moto)return motoGeo(hex,opt);
- const m=Merger(),y0=s.suv?.42:.3,P=hex,D=0x0b0c12,GL=0x1a2c44,CB=0x14151b,TI=0x0a0a0a,RIM=[0xd6dae6,0xe8c66a,0x00e5ff,0x1a1a22][opt.wheels||0],CH=0xf2f4fa;const wing=opt.wing==null?s.wing:[s.wing,2,1,0][opt.wing];
- const topY=y0+s.H, hw=s.W/2, hl=s.L/2;
- // ---- carroceria com curvas: base, ombros, capô inclinado, traseira ----
- m.add(BOX,M(0,y0+s.H/2,0,0,s.W,s.H,s.L),P);                                    // monobloco
- m.add(SPH,M(0,topY-.06,hl*.35,0,hw*.98,s.H*.55,hl*.62),P);                      // capô curvo
- m.add(BOX,M(0,topY-.02,hl*.62,0,s.W*.92,.07,hl*.7,.16),P);                      // capô inclinado
- m.add(SPH,M(0,topY-.08,-hl*.55,0,hw*.97,s.H*.5,hl*.5),P);                       // tampa traseira curva
- for(const sx of [-1,1]){                                                         // ombros/para-lamas musculosos
-  const fk=(s.suv||s.sedan)?.55:1; // SUV/seda: para-lama discreto, proporcao de carro real
-  m.add(SPH,M(sx*hw*.82,y0+s.H*.72,hl-.85,0,.34*fk,s.H*.62*fk,.78),P);
-  m.add(SPH,M(sx*hw*.84,y0+s.H*.74,-(hl-.85),0,.36*fk,s.H*.66*fk,.82),P);
-  m.add(BOX,M(sx*(hw+.015),y0+s.H*.52,0,0,.05,s.H*.34,s.L*.52),P);               // vinco lateral
-  m.add(BOX,M(sx*(hw+.02),y0+.17,0,0,.08,.3,s.L*.66,0,sx*.3),CB);                // saia lateral inclinada
-  m.add(BOX,M(sx*(hw+.03),y0+s.H*.86,s.cz+s.cl*.1,0,.03,.045,.3),CB);            // maçaneta
-  m.add(BOX,M(sx*(hw*.99),topY+s.ch*.62,s.cz+s.cl*.36,0,.1,.07,.3),P);           // espelho (haste+carcaça)
-  m.add(BOX,M(sx*(hw+.1),topY+s.ch*.66,s.cz+s.cl*.36,0,.2,.13,.32),P);
-  m.add(BOX,M(sx*(hw+.16),topY+s.ch*.66,s.cz+s.cl*.36,0,.03,.1,.26),GL);         // vidro do espelho
- }
- m.add(BOX,M(0,y0+.06,0,0,s.W+.04,.15,s.L*.84),D);                               // assoalho/splitter baixo
- // ---- frente: para-choque, grade, entradas de ar, canards, splitter ----
- m.add(BOX,M(0,y0+s.H*.42,hl+.05,0,s.W*.97,s.H*.78,.24),P);
- m.add(BOX,M(0,y0+s.H*.55,hl+.18,0,s.W*.52,s.H*.34,.05),D);                      // grade
- for(let k=-2;k<=2;k++)m.add(BOX,M(k*s.W*.11,y0+s.H*.55,hl+.2,0,.035,s.H*.3,.03),CH);
- for(const sx of [-1,1]){
-  m.add(BOX,M(sx*hw*.72,y0+s.H*.3,hl+.16,0,s.W*.3,s.H*.36,.06),D);               // entrada de ar lateral
-  m.add(BOX,M(sx*(hw+.05),y0+.24,hl-.05,0,.3,.04,.55,0,sx*.25),CB);              // canard
-  m.add(BOX,M(sx*hw*.34,topY-.06,hl+.1,0,s.W*.4,.13,.14,-.25),D);                // carcaça do farol
- }
- m.add(BOX,M(0,y0+.04,hl+.22,0,s.W*.95,.05,.42),CB);                             // splitter
- m.add(BOX,M(0,y0+s.H*.18,hl+.19,0,.44,.13,.03),0xe8e8f0);                       // placa dianteira
- // ---- cabine: vidros escuros, colunas, teto curvo ----
- if(!s.roadster)m.add(SPH,M(0,topY+s.ch*.32,s.cz,0,s.W*.4,s.ch*.72,s.cl*.58),GL); // bolha de vidro
- m.add(BOX,M(0,topY+(s.roadster?.02:s.ch*.45),s.cz,0,s.W*.8,s.roadster?.1:s.ch*.9,s.cl),s.roadster?CB:GL);
- m.add(BOX,M(0,topY+s.ch*.42,s.cz+s.cl/2+.3,0,s.W*.78,.05,.85,-1.02),GL);        // para-brisa
- m.add(BOX,M(0,topY+s.ch*.42,s.cz-s.cl/2-.27,0,s.W*.78,.05,.72,1.12),GL);        // vigia traseiro
- if(!s.roadster)m.add(SPH,M(0,topY+s.ch*.82,s.cz,0,s.W*.37,.16,s.cl*.52),P);      // teto curvo
- if(!s.roadster)m.add(BOX,M(0,topY+s.ch+.03,s.cz,0,s.W*.72,.05,s.cl*.8),P);
- for(const sx of [-1,1]){m.add(BOX,M(sx*s.W*.4,topY+s.ch*.45,s.cz+s.cl*.42,0,.07,s.ch*.95,.1,-.5),P);   // coluna A
-  m.add(BOX,M(sx*s.W*.4,topY+s.ch*.45,s.cz-s.cl*.44,0,.08,s.ch*.95,.12,.55),P);} // coluna C
- if(mi===0||mi===4)m.add(BOX,M(0,topY+s.ch+.12,s.cz-.1,0,.4,.09,.55),CB);        // scoop de teto
- if(s.suv){m.add(BOX,M(0,topY+s.ch*.5,s.cz-.25,0,s.W*.86,s.ch*1.05,s.cl*1.02),GL);      // cabine alta/vidros
-  m.add(BOX,M(0,topY+s.ch+.06,s.cz-.25,0,s.W*.8,.07,s.cl),P);                            // teto
-  for(const sx of [-1,1])m.add(BOX,M(sx*s.W*.34,topY+s.ch+.14,s.cz-.25,0,.06,.07,s.cl*.9),CB); // rack
-  m.add(BOX,M(0,y0+s.H*.55,hl+.16,0,s.W*.62,s.H*.5,.06),CH);}                           // grade cromada
- if(s.sedan){m.add(BOX,M(0,topY+.02,-hl*.72,0,s.W*.9,.1,hl*.5),P);                       // tampa do porta-malas
-  m.add(BOX,M(0,y0+s.H*.55,hl+.16,0,s.W*.55,s.H*.45,.06),CH);}
- if(s.roadster){for(const sx of [-1,1]){m.add(BOX,M(sx*s.W*.22,topY+.16,s.cz-.15,0,.5,.42,.14,-.25),CB); // bancos
-   m.add(SPH,M(sx*s.W*.22,topY+.42,s.cz-.32,0,.17,.15,.12),CB);}                         // encostos
-  m.add(BOX,M(0,topY+.1,s.cz+.55,0,s.W*.78,.05,.5,-.85),GL);}                            // para-brisa
- // faixa de corrida central (tuner)
- if(mi!==1&&mi!==5&&!s.suv&&!s.sedan){for(const sx of [-.14,.14]){m.add(BOX,M(sx,topY+.045,hl*.55,0,.2,.02,hl*.85,.1),CB);
-  m.add(BOX,M(sx,topY+s.ch+.065,s.cz,0,.2,.02,s.cl*.8),CB);}}
- if(s.wedge)m.add(BOX,M(0,topY+.02,s.L*.3,0,s.W*.9,.06,s.L*.3,.12),P);
- if(s.scoop){m.add(BOX,M(0,topY+.1,s.L*.2,0,.66,.2,.95),D);m.add(BOX,M(0,topY+.13,s.L*.2+.42,0,.5,.14,.06),0x000000);}
- if(s.flare)for(const sx of [-1,1])for(const sz of [-1,1])m.add(SPH,M(sx*(hw+.04),y0+s.H*.55,sz*(hl-.85),0,.2,s.H*.55,.72),P);
- if(s.bed){m.add(BOX,M(0,topY+.02,-s.L*.27,0,s.W*.94,.05,s.L*.42),D);for(const sx of [-1,1])m.add(BOX,M(sx*s.W*.46,topY+.2,-s.L*.27,0,.08,.38,s.L*.42),P);m.add(BOX,M(0,topY+.2,-hl+.05,0,s.W*.94,.38,.08),P);
-  m.add(BOX,M(0,topY+s.ch+.12,s.cz,0,s.W*.7,.06,.2),CB);}
- // ---- traseira: para-choque, difusor, escapamentos ----
- m.add(BOX,M(0,y0+s.H*.45,-hl-.04,0,s.W*.98,s.H*.72,.16),P);
- m.add(BOX,M(0,y0+.13,-hl-.09,0,s.W*.78,.2,.14),CB);
- for(let k=-2;k<=2;k++)m.add(BOX,M(k*s.W*.15,y0+.13,-hl-.17,0,.05,.28,.32,-.3),CB); // aletas do difusor
- m.add(BOX,M(0,y0+s.H*.34,-hl-.13,0,.46,.14,.03),0xe8e8f0);                      // placa traseira
- for(const sx of [-.34,.34]){m.add(CYL,M(sx,y0+.15,-hl-.16,0,.085,.26,.085,Math.PI/2),CH);  // ponteira cromada
-  m.add(CYL,M(sx,y0+.15,-hl-.28,0,.062,.04,.062,Math.PI/2),0x050505);}           // boca do escape
- // ---- aerofólio GT / ducktail ----
- if(wing===2){for(const sx of [-1,1]){m.add(BOX,M(sx*s.W*.3,topY+.24,-hl+.3,0,.06,.46,.16,.15),CB);
-   m.add(BOX,M(sx*(hw+.02),topY+.5,-hl+.24,0,.04,.3,.56),P);}                     // endplates
-  m.add(BOX,M(0,topY+.52,-hl+.24,0,s.W*1.04,.05,.5,-.1),CB);
-  m.add(BOX,M(0,topY+.56,-hl+.3,0,s.W*1.04,.03,.2,-.35),CB);}                   // flap Gurney
- else if(wing===1)m.add(BOX,M(0,topY+.09,-hl+.2,0,s.W*.95,.11,.34,-.18),P);
- // ---- rodas: pneu, aro com raios, disco de freio, pinça ----
- for(const sx of [-1,1])for(const sz of [-1,1]){const z=sz*(hl-.85),x=sx*(hw-.02+(s.flare?.09:0)),wr=s.wr;
-  m.add(TOR,M(x,wr,z,0,wr,wr,wr,0,Math.PI/2),TI);                               // pneu (torus)
-  m.add(CYL,M(x,wr,z,0,wr*.92,.3,wr*.92,0,Math.PI/2),TI);                       // banda
-  m.add(CYL,M(x+sx*.1,wr,z,0,wr*.52,.1,wr*.52,0,Math.PI/2),0x8a8f9e);           // disco de freio
-  m.add(BOX,M(x+sx*.13,wr+wr*.3,z+wr*.28,0,.06,wr*.42,.14),0xff2030);            // pinça
-  m.add(CYL,M(x+sx*.14,wr,z,0,wr*.68,.09,wr*.68,0,Math.PI/2),RIM);              // aro
-  for(let k=0;k<5;k++){const a=k/5*Math.PI*2;m.add(BOX,M(x+sx*.19,wr+Math.sin(a)*wr*.34,z+Math.cos(a)*wr*.34,a,.05,wr*.62,.11),0x2a2d38);} // raios
-  m.add(CYL,M(x+sx*.2,wr,z,0,wr*.18,.06,wr*.18,0,Math.PI/2),CH);                // cubo
-  m.add(TOR,M(sx*(hw-.01),wr,z,0,wr*1.12,wr*1.12,wr*1.12,0,Math.PI/2),CB);}     // arco do para-lama
+ const m=Merger(),bp=BODY[mi];
+ const wing=opt.wing==null?s.wing:[s.wing,2,1,0][opt.wing];
+ addCarBody(m,{L:s.L,W:s.W,wr:s.wr,bp,cz:s.cz,cl:s.cl,paint:hex,lite:0,
+  rim:[0xd6dae6,0xe8c66a,0x00e5ff,0x3a3d48][opt.wheels||0],wing,
+  scoop:!!s.scoop,bed:!!s.bed,flare:!!s.flare,chrome:!!(s.sedan||s.suv),
+  bigGrille:!!(s.sedan||s.suv||s.bed||mi===1),splitter:mi===0||mi===2||mi===4||mi===8,
+  stripes:mi===0||mi===4||mi===8,roofScoop:mi===0||mi===4,centerExhaust:mi===2});
  return m.build();}
-function carEm(mi){const s=SHAPES[mi],m=Merger(),y0=s.suv?.42:.3,topY=y0+s.H,hl=s.L/2;
- if(s.moto){m.add(BOX,M(0,.88,.95,0,.3,.14,.06),0xfff3d6);m.add(BOX,M(0,.95,-.92,0,.24,.08,.05),0xff1030);
-  for(const sx of [-1,1])m.add(BOX,M(sx*.22,.8,.9,0,.08,.06,.05),0xff8a00);return m.build();}
+function carEm(mi){const s=SHAPES[mi],m=Merger(),bp=BODY[mi],hl=s.L/2,hw=s.W/2;
+ if(s.moto){m.add(SPH,M(0,.86,.92,0,.15,.09,.05),0xfff3d6);m.add(SPH,M(0,.98,-.95,0,.12,.05,.04),0xff1030);
+  for(const sx of [-1,1])m.add(SPH,M(sx*.22,.78,.88,0,.05,.04,.04),0xff8a00);return m.build();}
  for(const sx of [-1,1]){
-  m.add(BOX,M(sx*s.W*.34,topY-.05,hl+.17,0,s.W*.36,.07,.04,-.25),0xfff3d6);      // farol principal
-  m.add(BOX,M(sx*s.W*.34,topY+.03,hl+.15,0,s.W*.38,.028,.04,-.25),0x9fe8ff);    // DRL
-  m.add(BOX,M(sx*s.W*.72,y0+s.H*.3,hl+.2,0,s.W*.2,.05,.03),0xffc27a);           // farol de neblina
-  m.add(BOX,M(sx*s.W*.33,y0+s.H*.68,-hl-.13,0,s.W*.42,.09,.04),0xff1030);       // lanterna
-  m.add(BOX,M(sx*(s.W/2+.04),y0+s.H*.62,hl-.5,0,.03,.05,.3),0xff8a00);          // seta lateral
- }
- m.add(BOX,M(0,y0+s.H*.74,-hl-.13,0,s.W*.88,.035,.04),0xff1030);                 // barra de luz traseira
- m.add(BOX,M(0,y0+s.H*.5,hl+.21,0,.3,.05,.03),0x00e5ff);                         // emblema neon da grade
+  m.add(SPH,M(sx*hw*.68,bp.hood-.1,hl-.13,sx*-.38,.24,.055,.1),0xfff3d6);      // lente do farol
+  m.add(SPH,M(sx*hw*.68,bp.hood-.015,hl-.08,sx*-.38,.28,.02,.1),0x9fe8ff);     // DRL
+  m.add(SPH,M(sx*hw*.7,bp.yb+.17,hl+.03,sx*-.3,.16,.05,.06),0xffc27a);         // neblina
+  m.add(SPH,M(sx*hw*.62,bp.deck-.16,-hl-.04,0,.3,.07,.05),0xff1030);           // lanterna
+  m.add(SPH,M(sx*(hw+.01),bp.belt-.18,hl-.75,0,.02,.035,.14),0xff8a00);}       // seta lateral
+ m.add(CYL,M(0,bp.deck-.16,-hl-.05,0,.035,hw*1.15,.035,0,Math.PI/2),0xff1030); // barra de luz traseira
  return m.build();}
 const geoCache={};const carGeoC=(mi,ci,tune)=>{const k=mi+':'+ci+':'+(tune?tune.paint+','+tune.wheels+','+tune.wing:'');return geoCache[k]||(geoCache[k]=carGeo(mi,tune&&tune.paint===1?'#ffffff':C.COLORS[ci],tune));};const emCache={};const carEmC=mi=>emCache[mi]||(emCache[mi]=carEm(mi));
 const PLANE=new T3.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -387,7 +465,7 @@ function buildWorld(mapId){
  scene.fog=new T3.FogExp2(th.fog,th.fogD);scene.background=new T3.Color(th.fog);
  grp.add(new T3.HemisphereLight(th.hemi[0],th.hemi[1],th.hemi[2]));const moonL=new T3.DirectionalLight(th.moon,1.15);moonL.position.set(-120,180,-80);
  if(Q.shadow){moonL.castShadow=true;moonL.shadow.mapSize.set(Q.shadow,Q.shadow);moonL.shadow.camera.left=-70;moonL.shadow.camera.right=70;moonL.shadow.camera.top=70;moonL.shadow.camera.bottom=-70;moonL.shadow.camera.near=20;moonL.shadow.camera.far=460;moonL.shadow.bias=-.0004;moonL.shadow.normalBias=.03;moonL.shadow.radius=5;}
- grp.add(moonL);grp.add(moonL.target);
+ grp.add(moonL);grp.add(moonL.target);const fillL=new T3.DirectionalLight(0xff9ad8,.55);fillL.position.set(140,60,120);grp.add(fillL);const fillL2=new T3.DirectionalLight(0x7ad8ff,.4);fillL2.position.set(60,40,-160);grp.add(fillL2);
  const sky=new T3.Mesh(new T3.SphereGeometry(2400,32,16),skyMat(th));grp.add(sky);
  {const n=1400,p=new Float32Array(n*3);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,h=.08+Math.random()*.92,r=2200;p.set([Math.cos(a)*r*Math.sqrt(1-h*h),h*r,Math.sin(a)*r*Math.sqrt(1-h*h)],i*3);}
   const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(p,3));const st=new T3.Points(g,new T3.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:.8}));sky.add(st);}
@@ -521,58 +599,46 @@ function buildWorld(mapId){
 
 function makeTrafficMeshes(T,grp){
  const civ=['#c9ccd6','#2b2f3a','#7a1f24','#1f3f7a','#d8d8d8','#3a5a3a','#8a8a92','#5a4030','#28486a','#6a2a4a'];
+ const TP={sedan:{bp:BODY[7],cz:-.3,cl:1.95,wr:.36},hatch:{bp:BODY[3],cz:-.4,cl:1.95,wr:.34},
+  suv:{bp:BODY[6],cz:-.15,cl:2.4,wr:.44},pickup:{bp:BODY[5],cz:.55,cl:1.6,wr:.43},
+  taxi:{bp:BODY[7],cz:-.3,cl:1.95,wr:.36},van:{bp:{yb:.32,nose:.8,hood:1.0,belt:1.12,deck:1.18,roof:1.86,tum:.92,suv:1},cz:-.35,cl:2.7,wr:.4}};
  return T.traffic.map(c=>{const g=new T3.Group();g.rotation.order='YXZ';const m=Merger(),e=Merger();
   const col=c.type==='taxi'?'#f2c200':civ[c.col%civ.length];const L=c.len;
   const W=c.type==='caminhao'||c.type==='onibus'?2.5:c.type==='moto'?.62:c.type==='suv'||c.type==='van'||c.type==='pickup'?2.0:1.88;
   const GL='#0d1626',CB='#14151b',CH='#d6dae6';
-  const wheels=(wr,wb)=>{for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*(W/2-.06),z=sz*wb;
-    m.add(TOR,M(x,wr,z,0,wr,wr,wr,0,Math.PI/2),'#0a0a0a');
-    m.add(CYL,M(x+sx*.07,wr,z,0,wr*.6,.09,wr*.6,0,Math.PI/2),CH);
-    for(let k=0;k<5;k++){const a=k/5*Math.PI*2;m.add(BOX,M(x+sx*.12,wr+Math.sin(a)*wr*.32,z+Math.cos(a)*wr*.32,a,.04,wr*.58,.09),'#2a2d38');}}};
-  if(c.type==='moto'){const mm=motoGeo(col,{wheels:0});const mesh=new T3.Mesh(mm,carMat.clone());g.add(mesh);
-   e.add(BOX,M(0,.88,.95,0,.3,.14,.06),'#fff3d6');e.add(BOX,M(0,.95,-.92,0,.24,.08,.05),'#ff1030');}
-  else if(c.type==='caminhao'){m.add(BOX,M(0,1.35,L/2-1.25,0,W,2.1,2.3),col);
-   m.add(BOX,M(0,1.95,L/2-.15,0,W*.9,.85,.08),GL);m.add(BOX,M(0,.55,L/2-.05,0,W,0.5,.25),CB);
-   m.add(BOX,M(0,2.0,-1.3,0,W+.05,3.1,L-2.9),['#d8d8e0','#b03030','#2a60b0','#e0a020'][c.col%4]);
-   m.add(BOX,M(0,.45,-.4,0,W*.9,.5,L-1.6),CB);wheels(.48,L/2-1.5);}
-  else if(c.type==='onibus'){m.add(BOX,M(0,1.7,0,0,W,2.9,L),['#1f6a9a','#2a8a5a','#d8d8e0','#b02a2a'][c.col%4]);
-   m.add(BOX,M(0,2.25,L/2+.01,0,W*.92,1.05,.04),GL);
-   for(const sx of [-1,1]){e.add(BOX,M(sx*(W/2+.01),2.35,0,0,.02,.85,L-2.2),'#bfe2ff');
-    m.add(BOX,M(sx*(W/2+.01),1.15,0,0,.02,.5,L-1),CB);}
-   wheels(.5,L/2-1.9);}
-  else if(c.type==='van'){m.add(BOX,M(0,1.18,0,0,W,1.85,L),col);m.add(SPH,M(0,1.05,L/2-.5,0,W*.48,.62,.8),col);
-   m.add(BOX,M(0,1.62,L/2-.18,0,W*.86,.62,.06),GL);
-   for(const sx of [-1,1])m.add(BOX,M(sx*(W/2+.01),1.55,-.4,0,.02,.55,L*.55),GL);
-   wheels(.4,L/2-1.05);}
-  else{ // sedan / hatch / suv / pickup / taxi: carroceria arredondada, vidros, rodas com aro
-   const suv=c.type==='suv',pk=c.type==='pickup',hatch=c.type==='hatch';
-   const y0=suv?.42:.3,H=suv?.78:.55,topY=y0+H,hl=L/2;
-   m.add(BOX,M(0,y0+H/2,0,0,W,H,L),col);
-   m.add(SPH,M(0,topY-.06,hl*.35,0,W*.48,H*.55,hl*.6),col);
-   m.add(SPH,M(0,topY-.08,-hl*.55,0,W*.47,H*.5,hl*.5),col);
-   m.add(BOX,M(0,y0+H*.42,hl+.04,0,W*.96,H*.75,.22),col);
-   m.add(BOX,M(0,y0+H*.5,hl+.16,0,W*.5,H*.4,.05),suv?CH:CB);
-   m.add(BOX,M(0,y0+.06,0,0,W+.03,.14,L*.84),CB);
-   const cl=pk?1.55:suv?2.4:hatch?2.0:1.95,cz=pk?.55:hatch?-.35:-.25,ch=suv?.62:.48;
-   m.add(BOX,M(0,topY+ch*.45,cz,0,W*.82,ch*.92,cl),GL);
-   m.add(SPH,M(0,topY+ch*.3,cz,0,W*.4,ch*.7,cl*.55),GL);
-   m.add(BOX,M(0,topY+ch+.02,cz,0,W*.74,.06,cl*.82),col);
-   m.add(BOX,M(0,topY+ch*.42,cz+cl/2+.28,0,W*.76,.05,.8,-1.0),GL);
-   if(pk){m.add(BOX,M(0,topY+.02,-hl*.5,0,W*.92,.34,hl*.85),CB);m.add(BOX,M(0,topY+.2,-hl+.06,0,W*.92,.4,.08),col);}
-   if(hatch)m.add(BOX,M(0,topY+ch*.5,cz-cl/2-.2,0,W*.78,.05,.7,1.05),GL);
-   for(const sx of [-1,1]){m.add(BOX,M(sx*(W/2+.07),topY+ch*.55,cz+cl*.36,0,.2,.13,.3),col);
-    m.add(BOX,M(sx*(W/2+.015),y0+H*.55,0,0,.04,.07,L*.6),CB);}
-   if(c.type==='taxi'){e.add(BOX,M(0,topY+ch+.22,cz,0,.62,.24,.32),'#fff0a0');
-    for(const sx of [-1,1])m.add(BOX,M(sx*(W/2+.02),y0+H*.45,0,0,.03,.22,L*.7),CB);}
-   wheels(suv?.44:.36,hl-.9);}
-  if(c.type!=='moto')for(const sx of [-1,1]){const hy=c.type==='onibus'||c.type==='caminhao'?.85:.78;
-   e.add(BOX,M(sx*W*.33,hy,L/2+.08,0,.36,.16,.05),'#fff3d6');
-   e.add(BOX,M(sx*W*.36,hy+.05,-L/2-.04,0,.32,.15,.05),'#ff1030');}
+  if(c.type==='moto'){g.add(new T3.Mesh(motoGeo(col,{wheels:0}),carMat.clone()));
+   e.add(SPH,M(0,.86,.92,0,.15,.09,.05),'#fff3d6');e.add(SPH,M(0,.98,-.95,0,.12,.05,.04),'#ff1030');}
+  else if(c.type==='caminhao'){ /* cabine lofted arredondada na frente + baú com cantos suaves */
+   const bp={yb:.4,nose:1.05,hood:1.5,belt:1.85,deck:1.9,roof:2.85,tum:.93,suv:1};
+   const mc=Merger();
+   addCarBody(mc,{L:4.6,W,wr:.48,bp,cz:.35,cl:1.7,paint:col,lite:1,rim:CH,wing:0,bigGrille:1,chrome:1});
+   m.add(mc.build(),M(0,0,L/2-2.3),null);
+   m.add(loftFromKeys([[-L/2,W*.46,.75,3.3,.97,.12],[-L/2+.6,W*.5,.7,3.42,.97,.12],[L/2-3.1,W*.5,.7,3.42,.97,.12],[L/2-2.7,W*.46,.75,3.3,.97,.12]],1),
+    M(0,0,0),['#d8d8e0','#b03030','#2a60b0','#e0a020'][c.col%4]);
+   for(const sx of [-1,1]){addWheel(m,sx*(W/2-.04),-(L/2-1.5),.48,CH,1,0);
+    addWheel(m,sx*(W/2-.04),-(L/2-3.1),.48,CH,1,0);}
+   e.add(SPH,M(0,.95,L/2+.02,0,.9,.14,.06),'#fff3d6');e.add(SPH,M(0,.9,-L/2-.02,0,.9,.13,.05),'#ff1030');}
+  else if(c.type==='onibus'){ /* ônibus lofted: frente e teto arredondados, faixa de vidros */
+   const bc=['#1f6a9a','#2a8a5a','#d8d8e0','#b02a2a'][c.col%4];
+   m.add(loftFromKeys([[-L/2,W*.44,.5,2.9,.95,.22],[-L/2+.5,W*.5,.42,3.05,.95,.24],[0,W*.5,.42,3.08,.95,.24],
+    [L/2-.6,W*.5,.42,3.0,.95,.24],[L/2,W*.42,.55,2.72,.94,.2]],1),M(0,0,0),bc);
+   m.add(SPH,M(0,2.3,L/2-.12,0,W*.44,.55,.18),GL);
+   for(const sx of [-1,1]){m.add(SPH,M(sx*(W/2+.005),2.35,-.3,0,.03,.42,L*.4),GL);
+    m.add(CYL,M(sx*(W/2+.01),1.15,-.2,0,.03,L*.82,.03,Math.PI/2),CB);}
+   for(const sx of [-1,1])for(const sz of [-1,1])addWheel(m,sx*(W/2-.04),sz*(L/2-1.9),.5,CH,1,0);
+   e.add(SPH,M(0,.85,L/2+.02,0,.85,.14,.06),'#fff3d6');e.add(SPH,M(0,.95,-L/2-.02,0,.85,.14,.05),'#ff1030');}
+  else{const tp=TP[c.type]||TP.sedan;
+   addCarBody(m,{L,W,wr:tp.wr,bp:tp.bp,cz:tp.cz,cl:tp.cl,paint:col,lite:1,rim:CH,wing:0,
+    bed:c.type==='pickup',chrome:c.type==='suv'||c.type==='taxi',bigGrille:c.type==='suv'||c.type==='pickup'});
+   if(c.type==='taxi'){e.add(SPH,M(0,tp.bp.roof+.16,tp.cz,0,.3,.12,.17),'#fff0a0');
+    for(const sx of [-1,1])m.add(CYL,M(sx*(W/2+.01),.62,0,0,.05,L*.68,.05,Math.PI/2),CB);}
+   const hl=L/2,hw=W/2;
+   for(const sx of [-1,1]){e.add(SPH,M(sx*hw*.68,tp.bp.hood-.1,hl-.05,sx*-.38,.26,.06,.12),'#fff3d6');
+    e.add(SPH,M(sx*hw*.62,tp.bp.deck-.16,-hl-.04,0,.28,.07,.05),'#ff1030');}}
   if(c.type!=='moto')g.add(new T3.Mesh(m.build(),carMat.clone()));
   g.add(new T3.Mesh(e.build(),emMat));
   const b=new T3.Mesh(PLANE,new T3.MeshBasicMaterial({map:GLOW,color:0xfff0c8,transparent:true,opacity:.22,blending:T3.AdditiveBlending,depthWrite:false}));
   b.scale.set(c.type==='moto'?4:7,1,15);b.position.set(0,.07,L/2+7);g.add(b);
-  // nasce ja no chao da rua (nunca em 0,0,0 nem flutuando)
   const q0=C.trafficAt(T,c,0);g.position.set(q0.x,q0.y||0,q0.z);g.rotation.y=q0.h;
   grp.add(g);return {c,g,x:q0.x,z:q0.z,tx:q0.tx,tz:q0.tz,near:0,hitT:0,cool:0};});}
 
@@ -583,7 +649,7 @@ function buildCity(){
  grp.add(new T3.HemisphereLight(th.hemi[0],th.hemi[1],th.hemi[2]));
  const moonL=new T3.DirectionalLight(th.moon,1.15);moonL.position.set(-120,180,-80);
  if(Q.shadow){moonL.castShadow=true;moonL.shadow.mapSize.set(Q.shadow,Q.shadow);moonL.shadow.camera.left=-70;moonL.shadow.camera.right=70;moonL.shadow.camera.top=70;moonL.shadow.camera.bottom=-70;moonL.shadow.camera.near=20;moonL.shadow.camera.far=460;moonL.shadow.bias=-.0004;moonL.shadow.normalBias=.03;moonL.shadow.radius=5;}
- grp.add(moonL);grp.add(moonL.target);
+ grp.add(moonL);grp.add(moonL.target);const fillL=new T3.DirectionalLight(0xff9ad8,.55);fillL.position.set(140,60,120);grp.add(fillL);const fillL2=new T3.DirectionalLight(0x7ad8ff,.4);fillL2.position.set(60,40,-160);grp.add(fillL2);
  const sky=new T3.Mesh(new T3.SphereGeometry(2400,32,16),skyMat(th));grp.add(sky);
  {const n=1400,p=new Float32Array(n*3);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,h=.08+Math.random()*.92,r=2200;p.set([Math.cos(a)*r*Math.sqrt(1-h*h),h*r,Math.sin(a)*r*Math.sqrt(1-h*h)],i*3);}
   const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(p,3));sky.add(new T3.Points(g,new T3.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:.8})));}
