@@ -12,7 +12,11 @@ const MODELS=[
  {id:2,nome:'Faísca GT',estilo:'Superesportivo',top:82,acc:23,grip:.96,nitro:.95},
  {id:3,nome:'Ronin Hatch',estilo:'Hot hatch',top:69,acc:27,grip:1.10,nitro:1.0},
  {id:4,nome:'Tempest X',estilo:'Wide-body',top:77,acc:23,grip:1.05,nitro:1.0},
- {id:5,nome:'Jaguarundi',estilo:'Pickup de rua',top:71,acc:22,grip:1.00,nitro:1.15}];
+ {id:5,nome:'Jaguarundi',estilo:'Pickup de rua',top:71,acc:22,grip:1.00,nitro:1.15},
+ {id:6,nome:'Montana X',estilo:'SUV urbano',top:70,acc:22,grip:.98,nitro:1.05},
+ {id:7,nome:'Imperial',estilo:'Sedã de luxo',top:73,acc:23,grip:.97,nitro:1.0},
+ {id:8,nome:'Vento S',estilo:'Roadster',top:76,acc:26,grip:1.04,nitro:.95},
+ {id:9,nome:'Falcão 1000',estilo:'Moto esportiva',top:80,acc:29,grip:.94,nitro:1.05}];
 const COLORS=['#ff2bd6','#00e5ff','#ffd400','#7c4dff','#ff3b3b','#39ff88','#ff8a00','#f4f4f8','#1e6bff','#151520'];
 const COLOR_NAMES=['Magenta','Ciano','Amarelo','Roxo','Vermelho','Verde neon','Laranja','Branco','Azul','Preto'];
 
@@ -93,10 +97,10 @@ function cityRoute(x,z,tx,tz){ // BFS na grade de cruzamentos, com faixa da dire
  pts.push({x:tx,z:tz});return pts;}
 /* trafego civil da cidade: carros contornando quarteiroes (deterministico) */
 function cityTraffic(){if(cityTraffic.c)return cityTraffic.c;const R=rng(777);const list=[];const A=CITY.avenues;
- const types=['sedan','taxi','hatch','van','sedan','onibus','pickup','sedan'];
+ const types=['sedan','taxi','hatch','suv','sedan','onibus','pickup','moto','van','suv','hatch','sedan','pickup'];
  for(let n=0;n<26;n++){const i=R()*(A.length-1)|0,j=R()*(A.length-1)|0;
   list.push({i,n,ax:A[i],az:A[j],bx:A[i+1],bz:A[j+1],dir:R()<.5?1:-1,v:8+R()*6,s0:R(),type:types[n%types.length],
-   len:types[n%types.length]==='onibus'?11:types[n%types.length]==='van'||types[n%types.length]==='pickup'?5.2:4.4,col:R()*8|0,city:true});}
+   len:types[n%types.length]==='onibus'?11:types[n%types.length]==='moto'?2.2:types[n%types.length]==='suv'?4.7:types[n%types.length]==='van'||types[n%types.length]==='pickup'?5.2:4.4,col:R()*8|0,city:true});}
  return cityTraffic.c=list;}
 function cityTrafficAt(c,t){const lane=4.2;const x0=c.ax,x1=c.bx,z0=c.az,z1=c.bz;
  const W=(x1-x0),D=(z1-z0),per=2*(W+D);let s=((c.s0*per+c.dir*c.v*t)%per+per)%per;

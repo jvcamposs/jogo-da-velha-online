@@ -9,8 +9,8 @@
 :root{--pink:#ff2bd6;--cyan:#00e5ff;--gold:#e8c66a;--bg:rgba(10,6,20,.82);--line:rgba(255,255,255,.12);--txt:#f2eefc;--mut:#a79fc0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#05030c;color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-#fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;z-index:2}
 .vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 52%,rgba(2,0,10,.62) 100%),linear-gradient(180deg,rgba(0,229,255,.05),transparent 22%,transparent 82%,rgba(255,43,214,.06))}
 .hidden{display:none!important}
 button,select,input{font:inherit;color:inherit}
@@ -70,27 +70,27 @@ tr.me{background:rgba(255,43,214,.15)}td.t{text-align:right;font-variant-numeric
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
 /* HUD */
 #hud{position:fixed;inset:0;z-index:3;pointer-events:none;font-style:italic}
-#hPos{position:absolute;left:16px;top:12px;font-weight:900;text-shadow:0 0 12px rgba(0,0,0,.8)}
+#hPos{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));font-weight:900;text-shadow:0 0 12px rgba(0,0,0,.8)}
 #hPos b{font-size:58px;color:#fff}#hPos span{font-size:24px;color:var(--mut)}#hPos small{display:block;font-size:10px;letter-spacing:.3em;color:var(--pink);font-style:normal}
-#hBoard{position:absolute;left:16px;top:100px;font-size:12px;font-style:normal;display:flex;flex-direction:column;gap:2px}
+#hBoard{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(100px + env(safe-area-inset-top));font-size:12px;font-style:normal;display:flex;flex-direction:column;gap:2px}
 #hBoard div{background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px;display:flex;gap:6px;align-items:center;min-width:140px}
 #hBoard div.me{background:rgba(255,43,214,.45)}#hBoard em{width:16px;font-weight:800;font-style:normal}
-#hTop{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;text-shadow:0 0 10px #000}
+#hTop{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);text-align:center;text-shadow:0 0 10px #000}
 #hLap{font-size:22px;font-weight:900;letter-spacing:.05em}#hTime{font-size:18px;font-variant-numeric:tabular-nums;color:var(--cyan)}#hBest{font-size:12px;color:var(--mut)}
-#hMap{position:absolute;right:14px;top:12px;width:170px;height:170px;border-radius:50%;background:rgba(5,3,15,.6);border:2px solid rgba(255,255,255,.15)}
-#hArrow{position:absolute;left:50%;top:84px;width:44px;height:44px;margin-left:-22px;transition:transform .08s linear;filter:drop-shadow(0 0 8px var(--cyan))}
+#hMap{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:170px;height:170px;border-radius:50%;background:rgba(5,3,15,.6);border:2px solid rgba(255,255,255,.15)}
+#hArrow{position:absolute;left:50%;top:calc(84px + env(safe-area-inset-top));width:44px;height:44px;margin-left:-22px;transition:transform .08s linear;filter:drop-shadow(0 0 8px var(--cyan))}
 #hCount{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:140px;font-style:italic;font-weight:900;color:#fff;text-shadow:0 0 40px var(--pink),0 0 12px #000}
 #hMsg{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:30px;font-weight:900;color:var(--gold);text-shadow:0 0 18px rgba(0,0,0,.9);opacity:0;transition:opacity .25s}
 #hWrong{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:34px;font-weight:900;color:#ff3b5c;text-shadow:0 0 18px #000}
 #hFin{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:54px;font-weight:900;color:#fff;text-shadow:0 0 30px var(--cyan)}
-#hSpeed{position:absolute;right:16px;bottom:14px;width:210px;text-align:center;filter:drop-shadow(0 0 18px rgba(255,43,214,.35))}
+#hSpeed{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:210px;text-align:center;filter:drop-shadow(0 0 18px rgba(255,43,214,.35))}
 #hSpd{width:210px;height:210px}
 #hNitro{position:relative;height:16px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:-10px;border:1px solid rgba(255,255,255,.2)}
 #hNitro i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#00e5ff,#7c4dff,#ff2bd6);box-shadow:0 0 12px var(--cyan)}
 #hNitro::after{content:'NITRO';position:absolute;inset:0;font-size:10px;font-weight:900;letter-spacing:.35em;color:#fff;text-shadow:0 0 6px #000;display:flex;align-items:center;justify-content:center}
 #hNitro.full i{animation:pulse .6s infinite alternate}@keyframes pulse{to{filter:brightness(1.6)}}
 .hb{position:absolute;pointer-events:auto;font-style:normal;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.45);font-size:15px}
-#hExit{left:16px;bottom:16px}#hCam{left:62px;bottom:16px}#hMus{left:108px;bottom:16px}
+#hExit{left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom))}#hCam{left:calc(62px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom))}#hMus{left:calc(108px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom))}
 #labels div{position:fixed;z-index:2;transform:translate(-50%,-100%);font-size:12px;font-weight:700;padding:2px 7px;border-radius:7px;background:rgba(0,0,0,.55);white-space:nowrap;pointer-events:none;border-bottom:2px solid}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:#2a1030;border:1px solid var(--pink);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
 #recon{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;background:var(--bg);padding:16px 24px;border-radius:14px;border:1px solid var(--cyan);font-weight:800}
@@ -114,9 +114,15 @@ tr.me{background:rgba(255,43,214,.15)}td.t{text-align:right;font-variant-numeric
  #hSpeed{right:auto;left:50%;transform:translateX(-50%);bottom:calc(178px + env(safe-area-inset-bottom));top:auto;width:92px}#hSpd{width:92px;height:92px}
  #wheel{width:140px;height:140px}
  #touch button{width:66px;height:66px}#touch [data-k=gas]{width:84px;height:84px}
- #hTop{top:6px;left:44%}#hLap{font-size:16px}#hTime{font-size:14px}
- #hArrow{top:120px;width:34px;height:34px;margin-left:-17px}#hCount{font-size:90px}
+ #hTop{top:calc(6px + env(safe-area-inset-top));left:44%}#hLap{font-size:16px}#hTime{font-size:14px}
+ #hArrow{top:calc(64px + env(safe-area-inset-top));width:34px;height:34px;margin-left:-17px}#hCount{font-size:90px}
  #hExit,#hCam,#hMus{top:120px;bottom:auto;left:10px;padding:5px 8px;font-size:13px}#hCam{top:158px}#hMus{top:196px}
+}
+@media (max-height:520px) and (orientation:landscape){
+ #hSpeed{left:auto;right:calc(10px + env(safe-area-inset-right));transform:none;bottom:calc(172px + env(safe-area-inset-bottom));width:76px}
+ #hSpd{width:76px;height:76px}#hNitro{height:13px}
+ #hPos b{font-size:34px}#hMap{width:80px;height:80px}
+ #wheel{width:126px;height:126px}#touch button{width:60px;height:60px}#touch [data-k=gas]{width:76px;height:76px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -210,7 +216,7 @@ tr.me{background:rgba(255,43,214,.15)}td.t{text-align:right;font-variant-numeric
  <div class="tr"><button type="button" data-k="nitro">NITRO</button><button type="button" data-k="hb">DRIFT</button><button type="button" data-k="brake">FREIO</button><button type="button" data-k="gas">ACEL</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div><div id="recon" class="hidden">Reconectando…</div>
 <script src="/a/three-r160.js?v=20261230c"></script>
-<script src="/a/corrida-pistas.js?v=20261230h"></script>
-<script src="/a/corrida-jogo.js?v=20261230i"></script>
+<script src="/a/corrida-pistas.js?v=20261231a"></script>
+<script src="/a/corrida-jogo.js?v=20261231a"></script>
 </body>
 </html>
