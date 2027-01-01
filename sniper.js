@@ -1,0 +1,194 @@
+'use strict';
+/* MAISON · Sniper PvP: WebSocket em /sniper-ws, salas por código 2–8 jogadores.
+   Servidor autoritativo: posição lateral/agachar validados, tiro resolvido por
+   raycast contra esferas de cabeça/corpo (headshot = eliminação), munição,
+   recarga, respawn, bots de telhado, fim por 10 eliminações ou 3 minutos.
+   Preserva os outros listeners de upgrade (live/corrida/paulista/novos). */
+const crypto=require('node:crypto');
+
+const MAXP=8, MATCH_MS=180000, KILL_TARGET=10, MAG=5, SHOT_CD=1150, RELOAD_MS=2200, RESPAWN_MS=3500;
+/* Telhados ao redor da praça: [ângulo°, raio, altura do telhado]. O cliente
+   usa a MESMA tabela (copiada em a/sniper-pvp.html) para montar a cidade. */
+const SPOTS=[[0,56,24],[45,62,30],[90,54,20],[135,64,34],[180,56,26],[225,62,22],[270,54,32],[315,64,28]];
+const COLORS=['#e8b13c','#3c8ee8','#e84c3c','#3ce88a','#b45ce8','#e87ab4','#5ce0e8','#e8e3d8'];
+const BOTNAMES=['Falcão','Lince','Corvo','Raposa','Lobo','Águia','Jaguar','Condor'];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const rooms=new Map();
+const code=()=>{let c;do{c=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');}while(rooms.has(c));return c;};
+const cleanName=n=>String(n||'Atirador').replace(/[<>&"']/g,'').trim().slice(0,16)||'Atirador';
+
+function spotPos(i){const[a,r,h]=SPOTS[i%SPOTS.length],t=a*Math.PI/180;return{x:Math.cos(t)*(r-5.5),z:Math.sin(t)*(r-5.5),h,tx:-Math.sin(t),tz:Math.cos(t)};}
+function playerPos(p){const s=spotPos(p.spot);return{x:s.x+s.tx*p.off,y:s.h,z:s.z+s.tz*p.off};}
+function eyePos(p){const q=playerPos(p);return{x:q.x,y:q.y+(p.crouch?1.18:1.66),z:q.z};}
+function spheres(p){const q=playerPos(p);return[
+ {c:{x:q.x,y:q.y+(p.crouch?1.28:1.64),z:q.z},r:.30,head:true},
+ {c:{x:q.x,y:q.y+(p.crouch?.72:1.02),z:q.z},r:p.crouch?.52:.48,head:false}];}
+function raySphere(o,d,s){const ox=s.c.x-o.x,oy=s.c.y-o.y,oz=s.c.z-o.z;
+ const t=ox*d.x+oy*d.y+oz*d.z;if(t<2)return null;
+ const d2=ox*ox+oy*oy+oz*oz-t*t;if(d2>s.r*s.r)return null;
+ return t-Math.sqrt(s.r*s.r-d2);}
+
+function send(c,o){if(!c||!c.open)return;const b=Buffer.from(JSON.stringify(o));let h;
+ if(b.length<126)h=Buffer.from([129,b.length]);
+ else if(b.length<65536)h=Buffer.from([129,126,b.length>>8,b.length&255]);
+ else{h=Buffer.alloc(10);h[0]=129;h[1]=127;h.writeBigUInt64BE(BigInt(b.length),2);}
+ try{c.socket.write(Buffer.concat([h,b]));}catch(_){}}
+const bc=(r,m)=>r.players.forEach(p=>p.conn&&send(p.conn,m));
+const pub=p=>({id:p.id,name:p.name,color:p.color,bot:p.bot,spot:p.spot});
+const lobbyMsg=r=>({t:'lobby',code:r.code,host:r.host,bots:r.bots,players:r.players.map(p=>({...pub(p),ready:p.ready}))});
+
+function newRoom(opts={}){const r={code:code(),phase:'lobby',host:null,players:[],updated:Date.now(),
+ bots:clamp(Number(opts.bots)||0,0,7),endsAt:0,results:null};rooms.set(r.code,r);return r;}
+function addPlayer(r,conn,name,color){
+ if(r.phase!=='lobby')throw Error('A partida já começou. Peça uma nova sala ao anfitrião.');
+ if(r.players.filter(p=>!p.bot).length>=MAXP)throw Error('Sala cheia (8 atiradores).');
+ const p={id:crypto.randomBytes(4).toString('hex'),name:cleanName(name),bot:false,conn,
+  color:COLORS.includes(color)?color:COLORS[r.players.length%COLORS.length],ready:false,
+  spot:0,off:0,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
+  lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0};
+ r.players.push(p);if(!r.host)r.host=p.id;
+ if(conn){conn.room=r;conn.player=p;send(conn,{t:'welcome',id:p.id,code:r.code});}
+ return p;}
+function fillBots(r){const want=Math.min(MAXP,r.players.filter(p=>!p.bot).length+r.bots);let i=0;
+ while(r.players.length<want){const p={id:'b'+i+'-'+crypto.randomBytes(2).toString('hex'),
+  name:BOTNAMES[i%BOTNAMES.length]+' (CPU)',bot:true,conn:null,color:COLORS[(i+3)%COLORS.length],ready:true,
+  spot:0,off:0,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
+  lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0,skill:.75+Math.random()*.45};
+  r.players.push(p);i++;}}
+function spawn(r){fillBots(r);r.phase='playing';r.endsAt=Date.now()+MATCH_MS;r.results=null;
+ const order=r.players.map((_,i)=>i).sort(()=>Math.random()-.5);
+ r.players.forEach((p,i)=>{p.spot=order[i]%SPOTS.length;p.off=(Math.random()*8-4);p.crouch=false;
+  const q=playerPos(p);p.yaw=Math.atan2(-q.x,-q.z);p.pitch=0;p.hp=100;p.alive=true;p.ammo=MAG;
+  p.kills=0;p.deaths=0;p.lastShot=0;p.reloadUntil=0;p.respawnAt=0;
+  p.botNext=Date.now()+2500+Math.random()*3000;p.botAimAt=0;});
+ bc(r,{t:'start',endsAt:r.endsAt,killTarget:KILL_TARGET,players:r.players.map(pub)});}
+function ranking(r){return[...r.players].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);}
+function finishRoom(r){r.phase='results';
+ r.results=ranking(r).map((p,i)=>({...pub(p),place:i+1,kills:p.kills,deaths:p.deaths}));
+ bc(r,{t:'results',rows:r.results});}
+
+function shoot(r,p,yaw,pitch){
+ const now=Date.now();
+ if(r.phase!=='playing'||!p.alive)return;
+ if(now-p.lastShot<SHOT_CD||now<p.reloadUntil)return;
+ if(p.ammo<=0){if(p.conn)send(p.conn,{t:'empty'});return;}
+ p.lastShot=now;p.ammo--;p.yaw=yaw;p.pitch=pitch;
+ const o=eyePos(p);
+ const d={x:-Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
+ let best=null;
+ for(const q of r.players){if(q===p||!q.alive)continue;
+  for(const s of spheres(q)){const t=raySphere(o,d,s);
+   if(t!==null&&(!best||t<best.t))best={t,q,head:s.head};}}
+ const dist=best?best.t:260;
+ const to=[+(o.x+d.x*dist).toFixed(1),+(o.y+d.y*dist).toFixed(1),+(o.z+d.z*dist).toFixed(1)];
+ let kill=false;
+ if(best){const dmg=best.head?100:70;best.q.hp-=dmg;
+  if(best.q.hp<=0){kill=true;best.q.alive=false;best.q.hp=0;best.q.deaths++;p.kills++;
+   best.q.respawnAt=now+RESPAWN_MS;}}
+ bc(r,{t:'shot',from:[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)],to,
+  shooter:p.id,target:best?best.q.id:null,head:!!(best&&best.head),kill,
+  ammo:p.ammo});
+ if(p.kills>=KILL_TARGET)finishRoom(r);}
+function reload(p){const now=Date.now();
+ if(!p.alive||p.ammo>=MAG||now<p.reloadUntil)return;
+ p.reloadUntil=now+RELOAD_MS;if(p.conn)send(p.conn,{t:'reloading',ms:RELOAD_MS});}
+
+function botThink(r,p,now){
+ if(!p.alive)return;
+ if(now>=p.botAimAt){p.botAimAt=now+900+Math.random()*1400;
+  if(Math.random()<.55)p.off=clamp(p.off+(Math.random()*7-3.5),-7,7);
+  if(Math.random()<.4)p.crouch=!p.crouch;}
+ const targets=r.players.filter(q=>q!==p&&q.alive);if(!targets.length)return;
+ const q=targets[Math.floor(Math.random()*targets.length)];
+ const o=eyePos(p),s=spheres(q)[Math.random()<.35?0:1];
+ const dx=s.c.x-o.x,dy=s.c.y-o.y,dz=s.c.z-o.z,dist=Math.hypot(dx,dy,dz);
+ p.yaw=Math.atan2(-dx,-dz);p.pitch=Math.asin(clamp(dy/dist,-1,1));
+ if(now<p.botNext||now<p.reloadUntil)return;
+ if(p.ammo<=0){reload(p);p.botNext=now+RELOAD_MS+600;return;}
+ /* erro angular: alvo agachado/movendo é mais difícil; skill do bot reduz */
+ const err=(0.011+dist*0.00012+(q.crouch?0.006:0))/p.skill;
+ const ey=p.yaw+(Math.random()+Math.random()-1)*err*2.2;
+ const ep=p.pitch+(Math.random()+Math.random()-1)*err*2.2;
+ shoot(r,p,ey,ep);
+ p.botNext=now+2400+Math.random()*2600/p.skill;}
+
+function step(r){
+ const now=Date.now();r.updated=now;
+ if(r.phase!=='playing')return;
+ for(const p of r.players){
+  if(p.reloadUntil&&now>=p.reloadUntil){p.reloadUntil=0;p.ammo=MAG;
+   if(p.conn)send(p.conn,{t:'reloaded',ammo:MAG});}
+  if(!p.alive&&p.respawnAt&&now>=p.respawnAt){p.alive=true;p.hp=100;p.ammo=MAG;
+   p.off=Math.random()*10-5;p.crouch=false;
+   if(p.conn)send(p.conn,{t:'respawn',ammo:MAG});}
+  if(p.bot)botThink(r,p,now);}
+ bc(r,{t:'state',timeLeft:Math.max(0,Math.round((r.endsAt-now)/1000)),
+  players:r.players.map(p=>[p.id,+p.off.toFixed(2),p.crouch?1:0,p.alive?1:0,p.hp,
+   p.kills,p.deaths,+p.yaw.toFixed(3),+p.pitch.toFixed(3)])});
+ if(now>=r.endsAt)finishRoom(r);}
+
+function handle(conn,m){
+ try{
+  if(m.t==='create'){const r=newRoom(m);addPlayer(r,conn,m.name,m.color);bc(r,lobbyMsg(r));}
+  else if(m.t==='join'){const r=rooms.get(String(m.code||'').toUpperCase());
+   if(!r)throw Error('Sala não encontrada (confira o código).');
+   addPlayer(r,conn,m.name,m.color);bc(r,lobbyMsg(r));}
+  else{const r=conn.room,p=conn.player;if(!r||!p)return;
+   if(m.t==='ready'){p.ready=!!m.ready;bc(r,lobbyMsg(r));}
+   else if(m.t==='bots'&&p.id===r.host&&r.phase==='lobby'){r.bots=clamp(Number(m.bots)||0,0,7);bc(r,lobbyMsg(r));}
+   else if(m.t==='start'&&p.id===r.host&&r.phase!=='playing'){
+    if(r.players.filter(q=>!q.bot).length+r.bots<2)throw Error('Adicione bots ou convide alguém.');
+    spawn(r);}
+   else if(m.t==='move'&&r.phase==='playing'){
+    const off=clamp(Number(m.off)||0,-7.5,7.5);
+    p.off=clamp(off,p.off-1.6,p.off+1.6); /* anti-teleporte por pacote */
+    p.crouch=!!m.crouch;
+    if(Number.isFinite(m.yaw))p.yaw=m.yaw;
+    if(Number.isFinite(m.pitch))p.pitch=clamp(m.pitch,-1.2,1.2);}
+   else if(m.t==='shoot')shoot(r,p,Number(m.yaw)||0,clamp(Number(m.pitch)||0,-1.2,1.2));
+   else if(m.t==='reload')reload(p);}
+ }catch(e){send(conn,{t:'error',error:e.message});}}
+
+let timer=null;
+function attach(srv){
+ const old=srv.listeners('upgrade').slice();srv.removeAllListeners('upgrade');
+ srv.on('upgrade',(req,socket,head)=>{
+  if((req.url||'').split('?')[0]!=='/sniper-ws'){
+   if(!old.length)return socket.destroy();
+   for(const f of old)f.call(srv,req,socket,head);
+   return;}
+  const key=req.headers['sec-websocket-key'];if(!key)return socket.destroy();
+  const acc=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+acc+'\r\n\r\n');
+  socket.setNoDelay(true);
+  const conn={socket,open:true,buf:Buffer.alloc(0),room:null,player:null};
+  socket.on('data',d=>{
+   conn.buf=Buffer.concat([conn.buf,d]);
+   if(conn.buf.length>65536)return socket.destroy();
+   while(conn.buf.length>=2){
+    const b=conn.buf,op=b[0]&15;let len=b[1]&127,o=2;
+    if(len===126){if(b.length<4)break;len=b.readUInt16BE(2);o=4;}
+    else if(len===127)return socket.destroy();
+    if(b.length<o+4+len)break;
+    const mask=b.subarray(o,o+4),data=Buffer.from(b.subarray(o+4,o+4+len));
+    for(let i=0;i<data.length;i++)data[i]^=mask[i&3];
+    conn.buf=b.subarray(o+4+len);
+    if(op===8)return socket.end();
+    if(op===9){try{socket.write(Buffer.from([0x8a,0]));}catch(_){}continue;}
+    if(op!==1)continue;
+    try{handle(conn,JSON.parse(data.toString()));}catch(_){}
+   }});
+  const close=()=>{if(!conn.open)return;conn.open=false;
+   const p=conn.player,r=conn.room;if(!p||!r)return;p.conn=null;
+   if(r.phase==='lobby'){r.players=r.players.filter(q=>q!==p);
+    if(r.host===p.id)r.host=(r.players.find(q=>!q.bot)||{}).id||null;
+    bc(r,lobbyMsg(r));}
+   else if(p.alive){p.bot=true;p.skill=.85;p.botNext=Date.now()+3000;}
+   if(!r.players.some(q=>q.conn))rooms.delete(r.code);};
+  socket.on('close',close);socket.on('error',close);});
+ if(!timer){timer=setInterval(()=>{for(const[c,r]of rooms){
+   try{step(r);}catch(e){console.error('sniper tick',c,e.message);}
+   if(Date.now()-r.updated>3600e3&&r.phase!=='playing')rooms.delete(c);}},100);
+  timer.unref();}
+ return srv;}
+module.exports={attach,rooms,SPOTS,_:{newRoom,addPlayer,spawn,shoot,step,spotPos,playerPos,eyePos}};
