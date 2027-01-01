@@ -132,6 +132,11 @@ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 272px)}
  width:44px;height:44px;border-radius:6px;border:1px solid rgba(255,255,255,.3);
  background:rgba(12,12,10,.66);font-size:20px;cursor:pointer;pointer-events:auto}
 #btnRadio.off{opacity:.42;filter:grayscale(1)}
+#trackToast{right:12px;top:calc(env(safe-area-inset-top,0px) + 134px);
+ font-size:12px;font-weight:700;color:#e8e4d8;background:rgba(12,12,10,.55);
+ padding:5px 10px;border-radius:999px;opacity:0;transition:opacity .5s;
+ pointer-events:none;max-width:70vw;text-align:right}
+#trackToast.show{opacity:.92}
 .hidden{display:none!important}
 </style>
 </head>
@@ -159,7 +164,8 @@ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 272px)}
 <div id="joy"><div id="joyKnob"></div></div>
 <button class="tbtn" id="btnFire2" aria-label="Atirar" title="Atirar"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(35 32 32)"><path d="M32 4c5 7 7 12 7 19H25c0-7 2-12 7-19z" fill="currentColor"/><rect x="24" y="25" width="16" height="4" rx="1" fill="currentColor" opacity=".75"/><path d="M25 31h14l1.5 20h-17z" fill="currentColor"/><rect x="22" y="52" width="20" height="5" rx="1.5" fill="currentColor"/><rect x="28" y="36" width="3" height="12" rx="1.5" fill="#000" opacity=".28"/></g><path d="M8 14l7 7M5 26l8 5M14 6l5 8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" opacity=".8"/></svg></button>
 <button class="tbtn" id="btnCrouch" aria-label="Agachar" title="Agachar"><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M35 25l23-7" stroke-width="4.6"/><path d="M47 21l3-5h6" stroke-width="3.2"/><path d="M28 24l13 1 7-3" stroke-width="6"/><path d="M24 20l6 15" stroke-width="9"/><path d="M30 35l13 3-1 15" stroke-width="7.5"/><path d="M30 35L17 43l-6 11" stroke-width="7.5"/><path d="M38 55h9M5 56h10" stroke-width="4.4"/></g><circle cx="22" cy="15" r="6.4" fill="currentColor"/><path d="M13 15a9.5 9.5 0 0 1 19 0z" fill="currentColor"/><rect x="11" y="14" width="23" height="3.6" rx="1.8" fill="currentColor"/></svg></button>
-<button id="btnRadio" title="Rádio do bar" aria-label="Rádio do bar"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 28L50 6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="52" cy="5" r="3.4" fill="currentColor"/><rect x="8" y="26" width="48" height="32" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="42" r="9" fill="none" stroke="currentColor" stroke-width="3.6"/><circle cx="24" cy="42" r="3" fill="currentColor"/><path d="M40 36h10M40 43h10" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><circle cx="45" cy="52" r="2.6" fill="currentColor"/></svg></button>
+<div id="trackToast" class="hud"></div>
+<button id="btnRadio" title="Música de fundo" aria-label="Música de fundo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 28L50 6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="52" cy="5" r="3.4" fill="currentColor"/><rect x="8" y="26" width="48" height="32" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="42" r="9" fill="none" stroke="currentColor" stroke-width="3.6"/><circle cx="24" cy="42" r="3" fill="currentColor"/><path d="M40 36h10M40 43h10" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><circle cx="45" cy="52" r="2.6" fill="currentColor"/></svg></button>
 
 <div class="screen" id="menu">
  <div class="card">
@@ -1132,7 +1138,7 @@ function playSample(name,o){
  src.start(t);return true;}
 /* tiro real: roda 3 gravações, pitch varia; distante abafa, atrasa
    na velocidade do som e ganha eco longo rolando pela cidade */
-function sShot(dist){try{audio();loadSamples();
+function sShot(dist){try{audio();loadSamples();duckRadio();
  const own=dist<1;
  const name='tiro-'+(1+(shotIdx++%3));
  const ok=playSample(name,{
@@ -1146,7 +1152,7 @@ function sShot(dist){try{audio();loadSamples();
 }catch(e){try{sShotSynth(dist);}catch(_){}}}
 /* crack supersônico real da bala passando perto: alto e seco,
    chega antes do som do tiro distante */
-function sCrack(k){try{audio();loadSamples();
+function sCrack(k){try{audio();loadSamples();duckRadio();
  const name='crack-'+(1+(crackIdx++%3));
  const ok=playSample(name,{vol:.55+1.15*clamp(k,0,1),
   rate:.94+Math.random()*.12,verb:.35,echo:.25});
@@ -1208,76 +1214,179 @@ function sClick(freq,delay){try{audio();
 }catch(e){}}
 
 
-/* ===== RÁDIO DO BAR: trilha brasileira ORIGINAL sintetizada =====
-   Batida de funk/samba gerada em código (nenhuma música comercial),
-   com som de radinho: bandpass, chiado leve e volume pela distância
-   até o bar do mapa. Botão do rádio liga/desliga. */
-let RADIO=null,RADIO_GAIN=null,RADIO_ON=true,radioStep=0,radioNext=0,radioTimer=null;
+/* ===== MÚSICA DE FUNDO: 4 sambas/partidos altos ORIGINAIS =====
+   Composições próprias geradas em código (nenhuma gravação comercial,
+   nada de Bezerra da Silva nem de outro artista): cavaquinho dedilhado
+   com harmônicos, pandeiro com platinelas, surdo, tamborim, cuíca e
+   baixo. Cada faixa dura ~45s e roda em rotação, BAIXINHA de fundo o
+   tempo todo (volume constante, sem depender de distância), abaixo dos
+   tiros/crack — e abaixa mais um pouco por um instante a cada tiro.
+   Botão do rádio liga/desliga. */
+let RADIO=null,RADIO_GAIN=null,RADIO_ON=true,radioStep=0,radioTrack=0,
+ radioNext=0,radioTimer=null,radioDuckUntil=0;
+const RADIO_VOL=.15; /* fundo baixinho, constante */
+const mf=m=>440*Math.pow(2,(m-69)/12);
+/* acorde: [baixo midi, notas do cavaquinho] */
+const RADIO_TRACKS=[
+ {name:'Partido do Morro',bpm:102,bars:19,perc:0,
+  prog:[[45,[57,60,64,67]],[50,[57,60,62,66]],[43,[59,62,66,71]],
+   [48,[60,64,67,71]],[42,[57,60,64,66]],[47,[59,63,66,69]],
+   [40,[59,62,64,67]],[40,[56,59,62,64]]],
+  mel:{16:69,19:72,22:71,26:69,32:67,38:69,48:72,51:74,54:72,58:69,
+   64:71,70:69,80:76,83:74,86:72,90:69,96:67,102:64,112:69,118:71,
+   122:72}},
+ {name:'Cavaquinho da Laje',bpm:96,bars:18,perc:1,
+  prog:[[50,[57,60,65,69]],[43,[59,62,65,71]],[48,[60,64,67,71]],
+   [45,[57,61,64,67]],[50,[57,60,65,69]],[40,[56,59,62,64]],
+   [45,[57,60,64,67]],[45,[57,60,64,69]]],
+  mel:{16:74,20:72,24:69,28:72,32:74,38:77,48:76,52:74,56:72,64:69,
+   70:72,80:74,86:72,96:69,102:67,112:69,118:72}},
+ {name:'Surdo da Quebrada',bpm:108,bars:20,perc:2,
+  prog:[[43,[58,62,65,70]],[48,[60,64,67,70]],[41,[57,60,65,69]],
+   [50,[57,61,64,66]],[43,[58,62,65,70]],[45,[57,61,64,67]],
+   [50,[57,60,65,69]],[50,[57,61,64,66]]],
+  mel:{16:70,19:74,22:72,26:70,32:65,38:70,48:74,51:77,54:74,58:72,
+   64:70,70:69,80:72,83:74,86:77,90:74,96:72,102:70,112:74,118:72,
+   122:70}},
+ {name:'Roda na Calçada',bpm:90,bars:17,perc:1,
+  prog:[[40,[59,62,64,67]],[45,[57,61,64,67]],[50,[57,62,66,69]],
+   [47,[59,62,66,69]],[40,[59,62,64,67]],[42,[57,60,64,66]],
+   [47,[59,63,66,69]],[40,[59,62,64,67]]],
+  mel:{16:71,22:69,26:67,32:64,38:67,48:69,54:71,58:74,64:71,70:69,
+   80:76,86:74,96:71,102:69,112:67,118:64}}];
 function startRadio(){
  if(RADIO||!AC)return;
- const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=340;
- const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;
- const bp=AC.createBiquadFilter();bp.type='bandpass';
- bp.frequency.value=1100;bp.Q.value=.35;
- RADIO_GAIN=AC.createGain();RADIO_GAIN.gain.value=0;
- hp.connect(bp).connect(lp).connect(RADIO_GAIN).connect(MASTER);
+ const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=180;
+ const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;
+ const shelf=AC.createBiquadFilter();shelf.type='highshelf';
+ shelf.frequency.value=3200;shelf.gain.value=-4; /* fundo, sem brilho */
+ RADIO_GAIN=AC.createGain();RADIO_GAIN.gain.value=RADIO_VOL;
+ hp.connect(lp).connect(shelf).connect(RADIO_GAIN).connect(MASTER);
  RADIO=hp;
- /* chiado do rádio */
- const hiss=AC.createBufferSource();hiss.buffer=NOISE;hiss.loop=true;
- const hf=AC.createBiquadFilter();hf.type='bandpass';
- hf.frequency.value=2600;hf.Q.value=.6;
- const hg=AC.createGain();hg.gain.value=.006;
- hiss.connect(hf).connect(hg).connect(RADIO);hiss.start();
- radioNext=AC.currentTime+.1;
- radioTimer=setInterval(scheduleRadio,80);}
-function radioTone(t,f0,f1,dur,vol,type){
- const o=AC.createOscillator();o.type=type||'sine';
+ radioNext=AC.currentTime+.12;
+ radioTimer=setInterval(scheduleRadio,80);
+ radioToast();}
+function radioToast(){
+ const el=$('trackToast');if(!el)return;
+ el.textContent='♪ '+RADIO_TRACKS[radioTrack].name+' · samba original de fundo';
+ el.classList.add('show');
+ clearTimeout(radioToast._t);
+ radioToast._t=setTimeout(()=>el.classList.remove('show'),3400);
+ const b=$('btnRadio');
+ if(b)b.title='Música de fundo: '+RADIO_TRACKS[radioTrack].name+
+  ' (original) — clique para '+(RADIO_ON?'desligar':'ligar');}
+function duckRadio(){ /* tiro/crack passam por cima da música */
+ if(AC)radioDuckUntil=AC.currentTime+.55;}
+function rEnv(g,t,vol,dur,att){
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.exponentialRampToValueAtTime(Math.max(vol,.0002),t+(att||.006));
+ g.gain.exponentialRampToValueAtTime(.0001,t+dur);}
+function rOsc(t,type,f0,f1,dur,vol,dest){
+ const o=AC.createOscillator();o.type=type;
  o.frequency.setValueAtTime(f0,t);
- if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
- const g=AC.createGain();g.gain.setValueAtTime(.0001,t);
- g.gain.exponentialRampToValueAtTime(vol,t+.008);
- g.gain.exponentialRampToValueAtTime(.0001,t+dur);
- o.connect(g).connect(RADIO);o.start(t);o.stop(t+dur+.03);}
-function radioNoise(t,dur,vol,freq,type){
+ if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+ const g=AC.createGain();rEnv(g,t,vol,dur);
+ o.connect(g).connect(dest||RADIO);o.start(t);o.stop(t+dur+.05);}
+function rNoise(t,dur,vol,freq,type,q){
  const s=AC.createBufferSource();s.buffer=NOISE;
- const f=AC.createBiquadFilter();f.type=type||'highpass';f.frequency.value=freq;
- const g=AC.createGain();g.gain.setValueAtTime(vol,t);
- g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ const f=AC.createBiquadFilter();f.type=type||'highpass';
+ f.frequency.value=freq;if(q)f.Q.value=q;
+ const g=AC.createGain();rEnv(g,t,vol,dur,.003);
  s.connect(f).connect(g).connect(RADIO);
- s.start(t,Math.random());s.stop(t+dur+.03);}
+ s.start(t,Math.random()*1.4);s.stop(t+dur+.05);}
+/* cavaquinho: dedilhado com harmônicos que morrem em tempos diferentes
+   + ataque da palheta; duas cordas levemente desafinadas */
+function rPluck(t,midi,vol,dur){
+ const f=mf(midi);
+ [[1,1,.5],[2,.55,.3],[3,.3,.18],[4,.16,.1],[5,.07,.06]].forEach(h=>{
+  rOsc(t,'triangle',f*h[0],f*h[0]*.999,(dur||.42)*h[2]*2,vol*h[1]);});
+ rOsc(t,'sine',f*1.003,f*1.002,.3,vol*.5);
+ rNoise(t,.03,vol*.5,4200,'highpass');}
+function rStrum(t,notes,vol,muted){
+ notes.forEach((n,i)=>rPluck(t+i*.014,n,vol*(muted?.35:1),
+  muted?.09:.46));}
+function rBass(t,midi,vol){
+ const f=mf(midi);
+ rOsc(t,'sine',f,f,.34,vol);
+ rOsc(t,'triangle',f*2,f*2,.18,vol*.32);}
+function rSurdo(t,strong){
+ rOsc(t,'sine',strong?104:96,strong?50:56,strong?.42:.3,strong?.95:.55);
+ rNoise(t,.07,strong?.16:.1,900,'lowpass');}
+function rPandeiro(t,accent){
+ rNoise(t,accent?.16:.09,accent?.34:.17,5600,'highpass');
+ [6300,8450,10400].forEach((f,i)=>
+  rOsc(t,'sine',f*(1+Math.random()*.02),f,accent?.13:.07,
+   (accent?.075:.04)/(i+1)));}
+function rTamborim(t,vol){
+ rNoise(t,.055,vol,3400,'bandpass',1.4);
+ rOsc(t,'sine',1780,1500,.05,vol*.55);}
+function rCaixa(t,vol){
+ rNoise(t,.11,vol,1900,'bandpass',.8);
+ rOsc(t,'triangle',215,170,.08,vol*.6);}
+function rCuica(t,f0,f1){
+ const o=AC.createOscillator();o.type='sawtooth';
+ o.frequency.setValueAtTime(f0,t);
+ o.frequency.exponentialRampToValueAtTime(f1,t+.26);
+ const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=7;
+ f.frequency.setValueAtTime(f0*2.6,t);
+ f.frequency.exponentialRampToValueAtTime(f1*2.6,t+.26);
+ const g=AC.createGain();rEnv(g,t,.11,.3,.05);
+ o.connect(f).connect(g).connect(RADIO);
+ o.start(t);o.stop(t+.36);}
 function scheduleRadio(){
  if(!AC||!RADIO)return;
- const spb=60/132/4; /* semicolcheia a 132 bpm */
- while(radioNext<AC.currentTime+.24){
-  const t=radioNext,s=radioStep%64,bar=(radioStep/16|0)%4;
-  /* tamborzão: bumbo sincopado */
-  if([0,3,6,10,12].includes(s%16))radioTone(t,150,44,.22,.85);
-  if(s%16===14)radioTone(t,120,40,.16,.5);
-  /* caixa/clap nos tempos 2 e 4 */
-  if(s%16===4||s%16===12){radioNoise(t,.13,.34,1600,'bandpass');
-   radioTone(t,190,150,.09,.2,'triangle');}
-  /* chimbal e shaker */
-  if(s%2===0)radioNoise(t,.045,s%4===2?.16:.09,7000);
-  if(s%2===1)radioNoise(t,.06,.05,5200,'bandpass');
-  /* surdo marcando */
-  if(s%16===0||s%16===8)radioTone(t,96,58,.3,.55);
-  if(s%16===11)radioTone(t,128,74,.2,.4);
-  /* baixo funk em lá menor */
-  const bassLine=[55,0,55,0,65.4,0,55,0,49,0,49,0,73.4,0,65.4,0];
-  const bf=bassLine[s%16]*(bar===3?1.122:1);
-  if(bf)radioTone(t,bf,bf,.24,.5,'triangle');
-  /* melodia tipo cuíca/voz sintetizada, esparsa */
-  const mel={0:440,6:523.25,10:659.25,22:587.33,32:440,38:659.25,
-   42:783.99,54:659.25,58:523.25};
-  if(mel[s])radioTone(t,mel[s]*.94,mel[s]*1.06,.34,.11,'sawtooth');
+ while(radioNext<AC.currentTime+.26){
+  const tr=RADIO_TRACKS[radioTrack];
+  const spb=60/tr.bpm/4; /* semicolcheia */
+  const total=tr.bars*16;
+  if(radioStep>=total){ /* próxima faixa da rotação */
+   radioTrack=(radioTrack+1)%RADIO_TRACKS.length;
+   radioStep=0;radioToast();continue;}
+  const s=radioStep%16,bar=radioStep/16|0;
+  const swing=s%2?spb*.16:0; /* balanço do samba */
+  const t=radioNext+swing;
+  const chord=tr.prog[bar%tr.prog.length];
+  const intro=bar===0,last=bar===tr.bars-1;
+  /* surdo: marcação 1 fraco, 2 forte + síncope do partido */
+  if(s===0)rSurdo(t,false);
+  if(s===8)rSurdo(t,true);
+  if(tr.perc!==1&&s===14)rSurdo(t,false);
+  if(tr.perc===2&&s===6)rSurdo(t,false);
+  /* pandeiro em semicolcheias com acento */
+  rPandeiro(t,[0,4,8,12].includes(s)||(tr.perc===0&&s===14));
+  /* tamborim teleco-teco */
+  const tamb=[[2,6,10,14],[3,6,11,14],[2,5,10,13]][tr.perc];
+  if(tamb.includes(s))rTamborim(t,.2);
+  if(last&&s>=12)rCaixa(t,.22); /* virada no fim da faixa */
+  else if(s===12&&bar%4===3)rCaixa(t,.13);
+  /* baixo: fundamental, quinta/oitava e aproximação */
+  if(!intro||s===0){
+   if(s===0)rBass(t,chord[0],.62);
+   if(s===7)rBass(t,chord[0]+7,.42);
+   if(s===8)rBass(t,chord[0],.55);
+   if(s===14)rBass(t,chord[0]+12,.4);}
+  /* cavaquinho: levada sincopada de partido alto */
+  if(!intro){
+   const strums=[[0,3,6,8,11,14],[0,3,6,10,12,14],
+    [0,2,6,8,11,14]][tr.perc];
+   if(strums.includes(s))
+    rStrum(t,chord[1],s===0?.30:.24,s===6||s===14);
+   if(s===10&&tr.perc!==2)rStrum(t,chord[1],.15,true);}
+  /* melodia dedilhada (frase própria de cada faixa, repete variando) */
+  const melStep=radioStep%(16*8);
+  const melNote=tr.mel[melStep];
+  if(melNote&&bar>=1)rPluck(t,melNote,bar>=9?.30:.26,.55);
+  /* cuíca chamando de vez em quando */
+  if(bar%8===6&&s===12)rCuica(t,620,980);
+  if(bar%8===7&&s===4)rCuica(t,940,560);
   radioStep++;radioNext+=spb;}}
 function updateRadio(){
  if(!RADIO_GAIN)return;
- if(!RADIO_ON){RADIO_GAIN.gain.value=0;return;}
- const d=camera.position.distanceTo(BAR_POS);
- RADIO_GAIN.gain.value=clamp(16/Math.max(d,6),.05,.62)*.42;}
+ const target=!RADIO_ON?0:
+  (AC&&AC.currentTime<radioDuckUntil?RADIO_VOL*.35:RADIO_VOL);
+ RADIO_GAIN.gain.setTargetAtTime(target,AC.currentTime,.09);}
 $('btnRadio').onclick=()=>{audio();RADIO_ON=!RADIO_ON;
- $('btnRadio').classList.toggle('off',!RADIO_ON);};
+ $('btnRadio').classList.toggle('off',!RADIO_ON);radioToast();};
 
 /* ================= ESTADO / REDE ================= */
 const G={ws:null,myId:null,code:null,host:null,playing:false,players:new Map(),
@@ -1604,7 +1713,7 @@ const qs=new URLSearchParams(location.search);
 if(qs.get('name'))$('name').value=qs.get('name');
 if(qs.get('solo')){if(qs.get('bots'))$('botsSel').value=qs.get('bots');
  setTimeout(startSolo,350);}
-window.__sniper={G,setScope,fire,camera,scene,
+window.__sniper={G,setScope,fire,camera,scene,radio:()=>({on:RADIO_ON,track:RADIO_TRACKS[radioTrack].name,tracks:RADIO_TRACKS.map(x=>x.name),step:radioStep,gain:RADIO_GAIN?+RADIO_GAIN.gain.value.toFixed(3):0}),
  aimAtBot(){const me=G.players.get(G.myId);if(!me)return false;
   const s=spotPos(me.spot),ew=worldOf(me.spot,G.u,G.v),eye={x:ew.x,y:s.h+1.66,z:ew.z};
   for(const e of G.players.values()){if(e.id===G.myId||!e.alive)continue;
