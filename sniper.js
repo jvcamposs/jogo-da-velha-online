@@ -9,7 +9,8 @@ const crypto=require('node:crypto');
 const MAXP=8, MATCH_MS=180000, KILL_TARGET=10, MAG=5, SHOT_CD=1150, RELOAD_MS=2200, RESPAWN_MS=3500;
 /* Telhados ao redor da praça: [ângulo°, raio, altura do telhado]. O cliente
    usa a MESMA tabela (copiada em a/sniper-pvp.html) para montar a cidade. */
-const SPOTS=[[0,56,24],[45,62,30],[90,54,20],[135,64,34],[180,56,26],[225,62,22],[270,54,32],[315,64,28]];
+/* alturas quase iguais (25–26,5) p/ todo mundo se ver — pedido do João 01/01 */
+const SPOTS=[[0,58,25],[45,58,26],[90,58,25.5],[135,58,26.5],[180,58,25],[225,58,26],[270,58,25.5],[315,58,26.5]];
 const COLORS=['#e8b13c','#3c8ee8','#e84c3c','#3ce88a','#b45ce8','#e87ab4','#5ce0e8','#e8e3d8'];
 const BOTNAMES=['Falcão','Lince','Corvo','Raposa','Lobo','Águia','Jaguar','Condor'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -73,6 +74,11 @@ function spawn(r){fillBots(r);r.phase='playing';r.endsAt=Date.now()+MATCH_MS;r.r
   p.kills=0;p.deaths=0;p.lastShot=0;p.reloadUntil=0;p.respawnAt=0;
   p.botNext=Date.now()+2500+Math.random()*3000;p.botAimAt=0;});
  bc(r,{t:'start',endsAt:r.endsAt,killTarget:KILL_TARGET,players:r.players.map(pub)});}
+function pickSpot(r,p){ /* alterna spawn: nunca a mesma laje, evita laje ocupada */
+ const occupied=new Set(r.players.filter(q=>q!==p&&q.alive).map(q=>q.spot));
+ let cand=SPOTS.map((_,i)=>i).filter(i=>i!==p.spot&&!occupied.has(i));
+ if(!cand.length)cand=SPOTS.map((_,i)=>i).filter(i=>i!==p.spot);
+ return cand[Math.floor(Math.random()*cand.length)];}
 function ranking(r){return[...r.players].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);}
 function finishRoom(r){r.phase='results';
  r.results=ranking(r).map((p,i)=>({...pub(p),place:i+1,kills:p.kills,deaths:p.deaths}));
@@ -132,12 +138,15 @@ function step(r){
   if(p.reloadUntil&&now>=p.reloadUntil){p.reloadUntil=0;p.ammo=MAG;
    if(p.conn)send(p.conn,{t:'reloaded',ammo:MAG});}
   if(!p.alive&&p.respawnAt&&now>=p.respawnAt){p.alive=true;p.hp=100;p.ammo=MAG;
-   p.u=Math.random()*10-5;p.v=1;p.crouch=false;
-   if(p.conn)send(p.conn,{t:'respawn',ammo:MAG});}
+   p.spot=pickSpot(r,p); /* renasce em laje diferente da anterior */
+   p.u=Math.random()*10-5;p.v=1+Math.random()*2;p.crouch=false;p.lastMoveAt=now;
+   p.tu=p.u;p.tv=p.v;
+   const q=playerPos(p);p.yaw=Math.atan2(-q.x,-q.z);p.pitch=0;
+   if(p.conn)send(p.conn,{t:'respawn',ammo:MAG,spot:p.spot});}
   if(p.bot)botThink(r,p,now);}
  bc(r,{t:'state',timeLeft:Math.max(0,Math.round((r.endsAt-now)/1000)),
   players:r.players.map(p=>[p.id,+p.u.toFixed(2),+p.v.toFixed(2),p.crouch?1:0,p.alive?1:0,p.hp,
-   p.kills,p.deaths,+p.yaw.toFixed(3),+p.pitch.toFixed(3)])});
+   p.kills,p.deaths,+p.yaw.toFixed(3),+p.pitch.toFixed(3),p.spot])});
  if(now>=r.endsAt)finishRoom(r);}
 
 function handle(conn,m){
@@ -209,4 +218,4 @@ function attach(srv){
    if(Date.now()-r.updated>3600e3&&r.phase!=='playing')rooms.delete(c);}},100);
   timer.unref();}
  return srv;}
-module.exports={attach,rooms,SPOTS,_:{newRoom,addPlayer,spawn,shoot,step,spotPos,playerPos,eyePos}};
+module.exports={attach,rooms,SPOTS,_:{newRoom,addPlayer,spawn,shoot,step,spotPos,playerPos,eyePos,pickSpot}};
