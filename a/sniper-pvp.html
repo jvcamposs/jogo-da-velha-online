@@ -67,12 +67,32 @@ body.touch.playing .tbtn{display:flex}
 #btnScope{right:calc(env(safe-area-inset-right,0px) + 128px);bottom:calc(env(safe-area-inset-bottom,0px) + 84px);width:72px;height:72px;font-size:13px}
 #btnReload{right:calc(env(safe-area-inset-right,0px) + 30px);bottom:calc(env(safe-area-inset-bottom,0px) + 206px);width:62px;height:62px;font-size:11px}
 #btnBreath{right:calc(env(safe-area-inset-right,0px) + 140px);bottom:calc(env(safe-area-inset-bottom,0px) + 168px);width:62px;height:62px;font-size:11px}
-#btnLeft{left:calc(env(safe-area-inset-left,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);width:70px;height:70px;font-size:26px}
-#btnRight{left:calc(env(safe-area-inset-left,0px) + 98px);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);width:70px;height:70px;font-size:26px}
-#btnCrouch{left:calc(env(safe-area-inset-left,0px) + 56px);bottom:calc(env(safe-area-inset-bottom,0px) + 180px);width:66px;height:66px;font-size:11px}
-@media (max-height:500px){#btnFire{width:80px;height:80px;bottom:64px}#btnScope{bottom:56px;right:112px}
- #btnReload{bottom:156px}#btnBreath{bottom:140px;right:124px}#btnLeft,#btnRight{bottom:64px;width:60px;height:60px}
- #btnRight{left:86px}#btnCrouch{bottom:134px;left:48px;width:58px;height:58px}}
+#joy{position:fixed;z-index:8;left:calc(env(safe-area-inset-left,0px) + 22px);
+ bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:132px;height:132px;border-radius:50%;
+ border:1.5px solid rgba(255,255,255,.35);background:rgba(16,16,14,.34);display:none;
+ touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch.playing #joy{display:block}
+#joy:before,#joy:after{content:"";position:absolute;background:rgba(255,255,255,.16)}
+#joy:before{left:50%;top:10px;bottom:10px;width:1px}
+#joy:after{top:50%;left:10px;right:10px;height:1px}
+#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+ transform:translate(-50%,-50%);background:rgba(232,228,216,.5);
+ border:1.5px solid rgba(255,255,255,.55);pointer-events:none}
+#btnFire2{left:calc(env(safe-area-inset-left,0px) + 18px);top:calc(env(safe-area-inset-top,0px) + 150px);
+ width:66px;height:66px;font-size:12px;border-color:rgba(255,150,130,.55);background:rgba(90,26,20,.4)}
+#btnCrouch{right:calc(env(safe-area-inset-right,0px) + 182px);bottom:calc(env(safe-area-inset-bottom,0px) + 62px);width:62px;height:62px;font-size:10px}
+body.touch #bottomleft{bottom:calc(env(safe-area-inset-bottom,0px) + 178px)}
+body.touch #hpwrap{width:180px}
+@media (max-width:560px){body.touch #hpwrap{width:158px}
+ #btnCrouch{right:calc(env(safe-area-inset-right,0px) + 24px);bottom:calc(env(safe-area-inset-bottom,0px) + 282px)}
+ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 374px)}}
+body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 272px)}
+@media (max-height:500px){#btnFire{width:82px;height:82px;bottom:30px}#btnScope{bottom:24px;right:114px;width:64px;height:64px}
+ #btnReload{bottom:124px;width:54px;height:54px}#btnBreath{bottom:104px;right:96px;width:54px;height:54px}
+ #joy{width:112px;height:112px;bottom:18px}#joyKnob{width:48px;height:48px}
+ #btnCrouch{bottom:22px;right:192px;width:56px;height:56px}
+ #btnFire2{top:96px;left:196px;width:58px;height:58px}
+ body.touch #bottomleft{bottom:140px}body.touch #ammo{bottom:190px}}
 /* telas */
 .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
  background:linear-gradient(180deg,rgba(20,12,34,.55),rgba(10,6,20,.88));padding:14px;overflow:auto}
@@ -129,8 +149,8 @@ body.touch.playing .tbtn{display:flex}
 <button class="tbtn" id="btnScope">LUNETA</button>
 <button class="tbtn" id="btnReload">RECAR-<br>GAR</button>
 <button class="tbtn" id="btnBreath">RESPI-<br>RAR</button>
-<button class="tbtn" id="btnLeft">◀</button>
-<button class="tbtn" id="btnRight">▶</button>
+<div id="joy"><div id="joyKnob"></div></div>
+<button class="tbtn" id="btnFire2">ATIRAR</button>
 <button class="tbtn" id="btnCrouch">AGACHAR</button>
 <button id="btnRadio" title="Rádio do bar">📻</button>
 
@@ -154,8 +174,8 @@ body.touch.playing .tbtn{display:flex}
   <div id="err"></div>
   <div class="keys">
    <b>Mouse</b> mirar · <b>Clique</b> atirar · <b>Botão direito</b> luneta · <b>Shift</b> segurar respiração<br>
-   <b>A</b>/<b>D</b> trocar de cobertura · <b>C</b> agachar · <b>R</b> recarregar<br>
-   No celular: arraste para mirar e use os botões na tela.
+   <b>WASD</b> andar livre na laje · <b>C</b> agachar · <b>R</b> recarregar<br>
+   No celular: joystick esquerdo anda, arraste na tela para mirar, ATIRAR dos dois lados.
   </div>
   <div class="keys" style="opacity:.55;font-size:10px">Sons de tiro reais: gravações em domínio público
    do U.S. Army e do U.S. Marine Corps (via DailySounds/Wikimedia Commons).</div>
@@ -197,7 +217,19 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const SPOTS=[[0,56,24],[45,62,30],[90,54,20],[135,64,34],[180,56,26],[225,62,22],[270,54,32],[315,64,28]];
 const COLORS=['#e8b13c','#3c8ee8','#e84c3c','#3ce88a','#b45ce8','#e87ab4','#5ce0e8','#e8e3d8'];
 const spotPos=i=>{const[a,r,h]=SPOTS[i%8],t=a*Math.PI/180;
- return{x:Math.cos(t)*(r-5.5),z:Math.sin(t)*(r-5.5),h,tx:-Math.sin(t),tz:Math.cos(t)};};
+ return{x:Math.cos(t)*(r-5.5),z:Math.sin(t)*(r-5.5),h,tx:-Math.sin(t),tz:Math.cos(t),rx:Math.cos(t),rz:Math.sin(t)};};
+const LAJE={u:9.3,vMin:-7.3,vMax:6.4};
+const COLLIDERS=[{x:-7.6,z:-5.6,r:1.7},{x:7.8,z:-5.8,r:1.1},{x:8.6,z:4.5,r:.6},{x:6.8,z:-6.4,r:.5}];
+const PUX={x0:-7.8,x1:-3.0,z0:-7.1,z1:-3.3};
+function collide(p){p.u=clamp(p.u,-LAJE.u,LAJE.u);p.v=clamp(p.v,LAJE.vMin,LAJE.vMax);
+ for(const c of COLLIDERS){const dx=p.u-c.x,dz=p.v-c.z,d=Math.hypot(dx,dz);
+  if(d<c.r&&d>0.001){p.u=c.x+dx/d*c.r;p.v=c.z+dz/d*c.r;}}
+ if(p.u>PUX.x0&&p.u<PUX.x1&&p.v>PUX.z0&&p.v<PUX.z1){
+  const dl=p.u-PUX.x0,dr=PUX.x1-p.u,db=p.v-PUX.z0,df=PUX.z1-p.v,m=Math.min(dl,dr,db,df);
+  if(m===dl)p.u=PUX.x0;else if(m===dr)p.u=PUX.x1;else if(m===db)p.v=PUX.z0;else p.v=PUX.z1;}
+ p.u=clamp(p.u,-LAJE.u,LAJE.u);p.v=clamp(p.v,LAJE.vMin,LAJE.vMax);}
+const worldOf=(spot,u,v)=>{const s=spotPos(spot);
+ return{x:s.x+s.tx*u-s.rx*v,z:s.z+s.tz*u-s.rz*v,h:s.h};};
 /* camisas pelas cores/listras, sem escudos oficiais */
 const TEAMS=[
  {name:'Flamengo',color:'#d90429',css:'repeating-linear-gradient(180deg,#c8102e 0 6px,#161616 6px 12px)'},
@@ -1242,8 +1274,8 @@ $('btnRadio').onclick=()=>{audio();RADIO_ON=!RADIO_ON;
 
 /* ================= ESTADO / REDE ================= */
 const G={ws:null,myId:null,code:null,host:null,playing:false,players:new Map(),
- yaw:0,pitch:0,off:0,crouch:false,scoped:false,breath:1,holdingBreath:false,
- ammo:5,reloading:false,alive:true,hp:100,recoil:0,keys:{},moveDir:0,
+ yaw:0,pitch:0,u:0,v:1,joy:{x:0,y:0},crouch:false,scoped:false,breath:1,holdingBreath:false,
+ ammo:5,reloading:false,alive:true,hp:100,recoil:0,keys:{},
  lastMoveSent:0,lastShotAt:0,solo:false};
 function wsSend(o){if(G.ws&&G.ws.readyState===1)G.ws.send(JSON.stringify(o));}
 function connect(cb){
@@ -1279,16 +1311,16 @@ function ensurePlayer(p,idx){
   const mesh=makeSniper(p.color,idx,teamIdx);
   const tag=nameSprite(p.name,p.color);tag.position.y=2.35;mesh.add(tag);
   scene.add(mesh);
-  e={...p,mesh,off:0,crouch:false,alive:true,hp:100,kills:0,deaths:0,
-     yaw:0,pitch:0,tOff:0,tCrouch:false,tYaw:0};
+  e={...p,mesh,u:0,v:1,crouch:false,alive:true,hp:100,kills:0,deaths:0,
+     yaw:0,pitch:0,tU:0,tV:1,tCrouch:false,tYaw:0};
   G.players.set(p.id,e);}
  Object.assign(e,{name:p.name,color:p.color,bot:p.bot,spot:p.spot});
  return e;}
 function placeMesh(e,dt){
- const s=spotPos(e.spot);
- e.off+=(e.tOff-e.off)*Math.min(1,dt*9);
- const x=s.x+s.tx*e.off,z=s.z+s.tz*e.off;
- e.mesh.position.set(x,s.h,z);
+ const s=spotPos(e.spot),k=Math.min(1,dt*9);
+ e.u+=(e.tU-e.u)*k;e.v+=(e.tV-e.v)*k;
+ const w=worldOf(e.spot,e.u,e.v);
+ e.mesh.position.set(w.x,s.h,w.z);
  e.yaw+=(e.tYaw-e.yaw)*Math.min(1,dt*8);
  e.mesh.rotation.y=e.yaw;
  const targetY=e.tCrouch?-.34:0;
@@ -1311,9 +1343,9 @@ function onMsg(m){
   $('waitHost').classList.toggle('hidden',isHost);
   if(isHost)$('botsLobby').value=String(m.bots);}
  else if(m.t==='start'){G.playing=true;G.alive=true;G.hp=100;G.ammo=5;
-  G.off=0;G.crouch=false;G.scoped=false;G.breath=1;
+  G.u=0;G.v=1;G.crouch=false;G.scoped=false;G.breath=1;
   m.players.forEach((p,i)=>{const e=ensurePlayer(p,i);
-   e.alive=true;e.hp=100;e.kills=0;e.deaths=0;e.off=0;e.tOff=0;});
+   e.alive=true;e.hp=100;e.kills=0;e.deaths=0;e.u=0;e.v=1;e.tU=0;e.tV=1;});
   const me=G.players.get(G.myId);
   if(me){const s=spotPos(me.spot);
    G.yaw=Math.atan2(s.x,s.z); /* olhando para o centro da praça */
@@ -1328,26 +1360,25 @@ function onMsg(m){
  else if(m.t==='state'){
   const mm=Math.floor(m.timeLeft/60),ss=String(m.timeLeft%60).padStart(2,'0');
   $('timeLeft').textContent=mm+':'+ss;
-  for(const[id,off,crouch,alive,hp,kills,deaths,yaw,pitch]of m.players){
+  for(const[id,u,v,crouch,alive,hp,kills,deaths,yaw,pitch]of m.players){
    const e=G.players.get(id);if(!e)continue;
-   e.tOff=off;e.tCrouch=!!crouch;e.alive=!!alive;e.hp=hp;
+   e.tU=u;e.tV=v;e.tCrouch=!!crouch;e.alive=!!alive;e.hp=hp;
+   if(id===G.myId&&G.alive&&Math.hypot(u-G.u,v-G.v)>2.2){G.u=u;G.v=v;} /* reconcilia teleporte */
    e.kills=kills;e.deaths=deaths;e.tYaw=yaw;e.pitch=pitch;
    if(id===G.myId){if(e.hp!==G.hp){G.hp=e.hp;updateHp();}
     if(!e.alive&&G.alive){G.alive=false;onDeath();}
-    if(e.alive&&!G.alive){G.alive=true;hideCenter();sRespawn();}}}
+    if(e.alive&&!G.alive){G.alive=true;G.u=e.tU;G.v=e.tV;hideCenter();sRespawn();}}}
   renderBoard();}
  else if(m.t==='shot'){
   tracer(m.from,m.to);
   const me=G.players.get(G.myId);
-  const myPos=me?spotPos(me.spot):{x:0,z:0};
+  const myPos=me?worldOf(me.spot,G.u,G.v):{x:0,z:0};
   const dist=Math.hypot(m.from[0]-myPos.x,m.from[2]-myPos.z);
   sShot(m.shooter===G.myId?0:dist);
   if(m.shooter===G.myId)sBolt(.48); /* ferrolho depois do próprio tiro */
   else if(m.target!==G.myId&&G.alive){
    /* bala passando perto: distância do meu olho à linha do tiro */
-   const eye=[myPos.x+(me?spotPos(me.spot).tx*G.off:0),
-    (me?spotPos(me.spot).h:0)+1.66,
-    myPos.z+(me?spotPos(me.spot).tz*G.off:0)];
+   const eye=[myPos.x,(me?spotPos(me.spot).h:0)+1.66,myPos.z];
    const ab=[m.to[0]-m.from[0],m.to[1]-m.from[1],m.to[2]-m.from[2]];
    const ap=[eye[0]-m.from[0],eye[1]-m.from[1],eye[2]-m.from[2]];
    const tt=clamp((ap[0]*ab[0]+ap[1]*ab[1]+ap[2]*ab[2])/
@@ -1469,8 +1500,24 @@ holdBtn('btnScope',()=>setScope(!G.scoped));
 holdBtn('btnReload',doReload);
 holdBtn('btnBreath',()=>{G.holdingBreath=true;$('btnBreath').classList.add('on');},
  ()=>{G.holdingBreath=false;$('btnBreath').classList.remove('on');});
-holdBtn('btnLeft',()=>G.moveDir=-1,()=>{if(G.moveDir<0)G.moveDir=0;});
-holdBtn('btnRight',()=>G.moveDir=1,()=>{if(G.moveDir>0)G.moveDir=0;});
+holdBtn('btnFire2',fire);
+/* joystick analógico: arrastar = andar na direção (relativo à mira) */
+(()=>{const joy=$('joy'),knob=$('joyKnob');let jid=null;
+ const setKnob=(dx,dy)=>{knob.style.transform=
+  `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;};
+ const upd=e=>{const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
+  setKnob(dx*r.width*.32,dy*r.height*.32);
+  const mag=Math.min(1,m);
+  G.joy=(mag<.14)?{x:0,y:0}:{x:dx,y:-dy};}; /* y p/ cima = frente */
+ const end=e=>{if(e.pointerId!==jid)return;jid=null;G.joy={x:0,y:0};setKnob(0,0);};
+ joy.addEventListener('pointerdown',e=>{e.preventDefault();audio();
+  jid=e.pointerId;joy.setPointerCapture&&joy.setPointerCapture(jid);upd(e);});
+ joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)upd(e);});
+ joy.addEventListener('pointerup',end);
+ joy.addEventListener('pointercancel',end);
+ joy.addEventListener('contextmenu',e=>e.preventDefault());})();
 holdBtn('btnCrouch',toggleCrouch);
 
 /* ================= LOOP ================= */
@@ -1498,22 +1545,34 @@ function frame(now){
  }else{
   const me=G.players.get(G.myId);
   if(me){
-   /* movimento lateral entre coberturas */
-   let dir=G.moveDir;
-   if(G.keys.KeyA||G.keys.ArrowLeft)dir=-1;
-   if(G.keys.KeyD||G.keys.ArrowRight)dir=1;
+   /* movimento livre na laje, relativo à mira (frente/trás/lados) */
+   let ix=G.joy.x,iy=G.joy.y;
+   if(G.keys.KeyA||G.keys.ArrowLeft)ix-=1;
+   if(G.keys.KeyD||G.keys.ArrowRight)ix+=1;
+   if(G.keys.KeyW||G.keys.ArrowUp)iy+=1;
+   if(G.keys.KeyS||G.keys.ArrowDown)iy-=1;
+   const imag=Math.hypot(ix,iy);if(imag>1){ix/=imag;iy/=imag;}
+   const moving=G.alive&&imag>.05;
    const holding=G.keys.ShiftLeft||G.keys.ShiftRight||G.holdingBreath;
    G.holdingBreath=holding;
    if(holding&&G.scoped)G.breath=clamp(G.breath-dt/3.2,0,1);
    else G.breath=clamp(G.breath+dt/2.4,0,1);
    $('breathfill').style.width=(G.breath*100)+'%';
-   if(G.alive&&dir)G.off=clamp(G.off+dir*dt*3.4,-7.2,7.2);
-   if(now-G.lastMoveSent>90){G.lastMoveSent=now;
-    wsSend({t:'move',off:G.off,crouch:G.crouch,yaw:G.yaw,pitch:G.pitch});}
-   const s=spotPos(me.spot);
+   if(moving){const sp=(G.scoped?1.7:G.crouch?2.1:4.3);
+    /* frente/direita da câmera no plano do chão */
+    const fx=-Math.sin(G.yaw),fz=-Math.cos(G.yaw);
+    const rx=Math.cos(G.yaw),rz=-Math.sin(G.yaw);
+    const wx=(rx*ix+fx*iy)*sp*dt,wz=(rz*ix+fz*iy)*sp*dt;
+    const s0=spotPos(me.spot);
+    G.u+=wx*s0.tx+wz*s0.tz;          /* projeta no eixo lateral da laje */
+    G.v+=-(wx*s0.rx+wz*s0.rz);       /* v = rumo ao centro */
+    collide(G);}
+   if(now-G.lastMoveSent>80){G.lastMoveSent=now;
+    wsSend({t:'move',u:+G.u.toFixed(2),v:+G.v.toFixed(2),crouch:G.crouch,yaw:G.yaw,pitch:G.pitch});}
+   const s=spotPos(me.spot),wp=worldOf(me.spot,G.u,G.v);
    const eyeY=s.h+(G.crouch?1.18:1.66);
-   const bob=dir&&G.alive?Math.sin(t*9)*.035:Math.sin(t*1.6)*.012;
-   camera.position.set(s.x+s.tx*G.off,eyeY+bob,s.z+s.tz*G.off);
+   const bob=moving?Math.sin(t*9)*.035:Math.sin(t*1.6)*.012;
+   camera.position.set(wp.x,eyeY+bob,wp.z);
    const sw=swayAngles(t);
    G.recoil*=Math.pow(.001,dt*2.2);
    camera.rotation.order='YXZ';
@@ -1540,9 +1599,9 @@ if(qs.get('solo')){if(qs.get('bots'))$('botsSel').value=qs.get('bots');
  setTimeout(startSolo,350);}
 window.__sniper={G,setScope,fire,camera,scene,
  aimAtBot(){const me=G.players.get(G.myId);if(!me)return false;
-  const s=spotPos(me.spot),eye={x:s.x+s.tx*G.off,y:s.h+1.66,z:s.z+s.tz*G.off};
+  const s=spotPos(me.spot),ew=worldOf(me.spot,G.u,G.v),eye={x:ew.x,y:s.h+1.66,z:ew.z};
   for(const e of G.players.values()){if(e.id===G.myId||!e.alive)continue;
-   const q=spotPos(e.spot),tx=q.x+q.tx*e.tOff,tz=q.z+q.tz*e.tOff,ty=q.h+1.5;
+   const q=spotPos(e.spot),qw=worldOf(e.spot,e.tU,e.tV),tx=qw.x,tz=qw.z,ty=q.h+1.5;
    G.yaw=Math.atan2(-(tx-eye.x),-(tz-eye.z));
    const d=Math.hypot(tx-eye.x,tz-eye.z);
    G.pitch=Math.atan2(ty-eye.y,d);return e.name;}
@@ -1557,7 +1616,7 @@ if(qs.get('demo')){ /* só para screenshot/playtest visual sem servidor */
  const names=['Joao','Falcão','Lince','Corvo','Raposa','Lobo'];
  names.forEach((n,i)=>{const e=ensurePlayer({id:i?'b'+i:'me',name:n,
    color:TEAMS[i%TEAMS.length].color,bot:i>0,spot:(i*1)%8},i);
-  e.spot=[2,6,5,7,4,0][i];e.tOff=[0,1.5,-2,3,-1,2][i];e.off=e.tOff;
+  e.spot=[2,6,5,7,4,0][i];e.tU=[0,1.5,-2,3,-1,2][i];e.u=e.tU;e.tV=[1,3,5,2,4,0][i];e.v=e.tV;
   e.kills=[2,3,1,2,0,1][i];e.alive=true;
   const q=spotPos(e.spot);e.tYaw=Math.atan2(q.x,q.z);e.yaw=e.tYaw;});
  const me=G.players.get('me'),ms=spotPos(me.spot);

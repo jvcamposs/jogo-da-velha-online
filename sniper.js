@@ -17,8 +17,19 @@ const rooms=new Map();
 const code=()=>{let c;do{c=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');}while(rooms.has(c));return c;};
 const cleanName=n=>String(n||'Atirador').replace(/[<>&"']/g,'').trim().slice(0,16)||'Atirador';
 
-function spotPos(i){const[a,r,h]=SPOTS[i%SPOTS.length],t=a*Math.PI/180;return{x:Math.cos(t)*(r-5.5),z:Math.sin(t)*(r-5.5),h,tx:-Math.sin(t),tz:Math.cos(t)};}
-function playerPos(p){const s=spotPos(p.spot);return{x:s.x+s.tx*p.off,y:s.h,z:s.z+s.tz*p.off};}
+function spotPos(i){const[a,r,h]=SPOTS[i%SPOTS.length],t=a*Math.PI/180;return{x:Math.cos(t)*(r-5.5),z:Math.sin(t)*(r-5.5),h,tx:-Math.sin(t),tz:Math.cos(t),rx:Math.cos(t),rz:Math.sin(t)};}
+/* laje jogável em coordenadas locais: u=lateral (tangente), v=frente (rumo ao centro) */
+const LAJE={u:9.3,vMin:-7.3,vMax:6.4};
+const COLLIDERS=[{x:-7.6,z:-5.6,r:1.7},{x:7.8,z:-5.8,r:1.1},{x:8.6,z:4.5,r:.6},{x:6.8,z:-6.4,r:.5}];
+const PUX={x0:-7.8,x1:-3.0,z0:-7.1,z1:-3.3};
+function collide(p){p.u=clamp(p.u,-LAJE.u,LAJE.u);p.v=clamp(p.v,LAJE.vMin,LAJE.vMax);
+ for(const c of COLLIDERS){const dx=p.u-c.x,dz=p.v-c.z,d=Math.hypot(dx,dz);
+  if(d<c.r&&d>0.001){p.u=c.x+dx/d*c.r;p.v=c.z+dz/d*c.r;}}
+ if(p.u>PUX.x0&&p.u<PUX.x1&&p.v>PUX.z0&&p.v<PUX.z1){
+  const dl=p.u-PUX.x0,dr=PUX.x1-p.u,db=p.v-PUX.z0,df=PUX.z1-p.v,m=Math.min(dl,dr,db,df);
+  if(m===dl)p.u=PUX.x0;else if(m===dr)p.u=PUX.x1;else if(m===db)p.v=PUX.z0;else p.v=PUX.z1;}
+ p.u=clamp(p.u,-LAJE.u,LAJE.u);p.v=clamp(p.v,LAJE.vMin,LAJE.vMax);}
+function playerPos(p){const s=spotPos(p.spot);return{x:s.x+s.tx*p.u-s.rx*p.v,y:s.h,z:s.z+s.tz*p.u-s.rz*p.v};}
 function eyePos(p){const q=playerPos(p);return{x:q.x,y:q.y+(p.crouch?1.18:1.66),z:q.z};}
 function spheres(p){const q=playerPos(p);return[
  {c:{x:q.x,y:q.y+(p.crouch?1.28:1.64),z:q.z},r:.30,head:true},
@@ -44,7 +55,7 @@ function addPlayer(r,conn,name,color){
  if(r.players.filter(p=>!p.bot).length>=MAXP)throw Error('Sala cheia (8 atiradores).');
  const p={id:crypto.randomBytes(4).toString('hex'),name:cleanName(name),bot:false,conn,
   color:COLORS.includes(color)?color:COLORS[r.players.length%COLORS.length],ready:false,
-  spot:0,off:0,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
+  spot:0,u:0,v:1,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
   lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0};
  r.players.push(p);if(!r.host)r.host=p.id;
  if(conn){conn.room=r;conn.player=p;send(conn,{t:'welcome',id:p.id,code:r.code});}
@@ -52,12 +63,12 @@ function addPlayer(r,conn,name,color){
 function fillBots(r){const want=Math.min(MAXP,r.players.filter(p=>!p.bot).length+r.bots);let i=0;
  while(r.players.length<want){const p={id:'b'+i+'-'+crypto.randomBytes(2).toString('hex'),
   name:BOTNAMES[i%BOTNAMES.length]+' (CPU)',bot:true,conn:null,color:COLORS[(i+3)%COLORS.length],ready:true,
-  spot:0,off:0,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
+  spot:0,u:0,v:1,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
   lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0,skill:.75+Math.random()*.45};
   r.players.push(p);i++;}}
 function spawn(r){fillBots(r);r.phase='playing';r.endsAt=Date.now()+MATCH_MS;r.results=null;
  const order=r.players.map((_,i)=>i).sort(()=>Math.random()-.5);
- r.players.forEach((p,i)=>{p.spot=order[i]%SPOTS.length;p.off=(Math.random()*8-4);p.crouch=false;
+ r.players.forEach((p,i)=>{p.spot=order[i]%SPOTS.length;p.u=(Math.random()*10-5);p.v=1+Math.random()*2;p.crouch=false;p.lastMoveAt=Date.now();
   const q=playerPos(p);p.yaw=Math.atan2(-q.x,-q.z);p.pitch=0;p.hp=100;p.alive=true;p.ammo=MAG;
   p.kills=0;p.deaths=0;p.lastShot=0;p.reloadUntil=0;p.respawnAt=0;
   p.botNext=Date.now()+2500+Math.random()*3000;p.botAimAt=0;});
@@ -96,8 +107,10 @@ function reload(p){const now=Date.now();
 function botThink(r,p,now){
  if(!p.alive)return;
  if(now>=p.botAimAt){p.botAimAt=now+900+Math.random()*1400;
-  if(Math.random()<.55)p.off=clamp(p.off+(Math.random()*7-3.5),-7,7);
+  if(Math.random()<.7){p.tu=clamp((Math.random()*16-8),-8.5,8.5);p.tv=clamp(Math.random()*10-3,-6.5,6);}
   if(Math.random()<.4)p.crouch=!p.crouch;}
+ if(p.tu!==undefined){const du=p.tu-p.u,dv=p.tv-p.v,d=Math.hypot(du,dv);
+  if(d>.15){const sp=Math.min(d,2.6*.1);p.u+=du/d*sp;p.v+=dv/d*sp;collide(p);}}
  const targets=r.players.filter(q=>q!==p&&q.alive);if(!targets.length)return;
  const q=targets[Math.floor(Math.random()*targets.length)];
  const o=eyePos(p),s=spheres(q)[Math.random()<.35?0:1];
@@ -119,11 +132,11 @@ function step(r){
   if(p.reloadUntil&&now>=p.reloadUntil){p.reloadUntil=0;p.ammo=MAG;
    if(p.conn)send(p.conn,{t:'reloaded',ammo:MAG});}
   if(!p.alive&&p.respawnAt&&now>=p.respawnAt){p.alive=true;p.hp=100;p.ammo=MAG;
-   p.off=Math.random()*10-5;p.crouch=false;
+   p.u=Math.random()*10-5;p.v=1;p.crouch=false;
    if(p.conn)send(p.conn,{t:'respawn',ammo:MAG});}
   if(p.bot)botThink(r,p,now);}
  bc(r,{t:'state',timeLeft:Math.max(0,Math.round((r.endsAt-now)/1000)),
-  players:r.players.map(p=>[p.id,+p.off.toFixed(2),p.crouch?1:0,p.alive?1:0,p.hp,
+  players:r.players.map(p=>[p.id,+p.u.toFixed(2),+p.v.toFixed(2),p.crouch?1:0,p.alive?1:0,p.hp,
    p.kills,p.deaths,+p.yaw.toFixed(3),+p.pitch.toFixed(3)])});
  if(now>=r.endsAt)finishRoom(r);}
 
@@ -139,9 +152,14 @@ function handle(conn,m){
    else if(m.t==='start'&&p.id===r.host&&r.phase!=='playing'){
     if(r.players.filter(q=>!q.bot).length+r.bots<2)throw Error('Adicione bots ou convide alguém.');
     spawn(r);}
-   else if(m.t==='move'&&r.phase==='playing'){
-    const off=clamp(Number(m.off)||0,-7.5,7.5);
-    p.off=clamp(off,p.off-1.6,p.off+1.6); /* anti-teleporte por pacote */
+   else if(m.t==='move'&&r.phase==='playing'&&p.alive){
+    const now=Date.now(),dt=Math.min(.25,(now-(p.lastMoveAt||now))/1000);p.lastMoveAt=now;
+    let du=clamp(Number(m.u)||0,-LAJE.u,LAJE.u)-p.u;
+    let dv=clamp(Number(m.v),LAJE.vMin,LAJE.vMax)-p.v;
+    if(!Number.isFinite(dv))dv=0;
+    const maxD=dt*5.6+.2,d=Math.hypot(du,dv); /* anti-teleporte: teto de velocidade */
+    if(d>maxD){du*=maxD/d;dv*=maxD/d;}
+    p.u+=du;p.v+=dv;collide(p);
     p.crouch=!!m.crouch;
     if(Number.isFinite(m.yaw))p.yaw=m.yaw;
     if(Number.isFinite(m.pitch))p.pitch=clamp(m.pitch,-1.2,1.2);}
