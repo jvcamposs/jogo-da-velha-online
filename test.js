@@ -8,7 +8,7 @@ function sim(id,n,steps){const g=games[id];let s=g.create(n,Array.from({length:n
   if(!moved){let any=false;for(const a of ['next','rematch','draw']){if(!g.actions[a])continue;try{const d=structuredClone(s);g.actions[a](d,0,[]);s=d;any=true;if(a==='rematch'||(a==='next'&&id==='velha'))fin++;else if(a==='next')fin+=0.001;break;}catch(e){}}if(!any)stuck++;}
   if(g.over&&g.over(s))fin++;}
  return {acts,fin,stuck,s};}
-const cfg={velha:[2],naval:[2],bingo:[2,6],ludo:[2,4],buraco:[4],sinuca:[2,3,10],stop:[3],tycoon:[2,4],truco:[2,4],poker:[2,6],uno:[2,5],domino:[2,4],xadrez:[2],dama:[2],detetive:[3,6]};
+const cfg={velha:[2],naval:[2],bingo:[2,6],ludo:[2,4],buraco:[4],sinuca:[2,3,10],stop:[3],tycoon:[2,4],truco:[2,4],poker:[2,6],uno:[2,5],domino:[2,4],xadrez:[2],dama:[2]};
 console.log('Regras:');
 for(const [id,ns] of Object.entries(cfg))for(const n of ns){try{const r=sim(id,n,id==='xadrez'||id==='dama'?400:id==='sinuca'?250:1500);if(id!=='stop'){assert(r.acts>20,'poucas ações: '+r.acts);assert.equal(r.stuck,0,'partida travou');}ok(`${id} (${n}j): ${r.acts} ações, ${r.stuck} ciclos sem ação`);}catch(e){bad(`${id} (${n}j)`,e);}}
 // Cubo Mágico: permutações, camadas do meio, solução dos bots e início flexível

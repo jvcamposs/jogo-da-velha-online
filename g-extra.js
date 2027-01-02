@@ -1,28 +1,5 @@
 (()=>{'use strict';
 const M=window.MAISON,{$,esc,COLORS,S,B,notice}=M;const name=i=>M.name(i);const act=(...a)=>M.act(...a);
-/* ---------- DETETIVE ---------- */
-M.register('detetive',{render(v,s){const me=v.you,my=s.phase==='turn'&&s.turn===me;const L={S:s.SUSP,W:s.WEAP,R:s.ROOMS};const cn=id=>esc(L[id[0]][Number(id.slice(1))]);
- const mine=new Set(s.hand),pub=new Set(s.shown),seen=new Map(s.seen.map(x=>[x.card,x.by]));S.dtN=S.dtN||{};
- const refuting=s.phase==='refute'&&s.pending&&s.pending.resp===me;
- if(s.phase==='over')notice(`<b>${name(s.winner)}</b> resolveu o caso: ${cn(s.envelope.S)}, com ${cn(s.envelope.W)}, em ${cn(s.envelope.R)}.`,false);
- else if(refuting)notice(`<b>Refute a sugestão</b> de ${name(s.pending.by)}: escolha qual carta mostrar.`,true);
- else if(s.phase==='refute')notice(`${name(s.pending.resp)} está escolhendo uma carta para mostrar a ${name(s.pending.by)}.`,false);
- else notice(my?`<b>Sua vez</b> · você está em <b>${esc(s.ROOMS[s.room[me]])}</b>. ${s.moved?'':'Mova-se (opcional), '}${s.suggested?'':'faça uma sugestão, '}acuse ou encerre o turno.`:`Vez de <b>${name(s.turn)}</b>${s.eliminated[me]?' · você foi eliminado, mas ainda refuta':''}`,my);
- const list=(k,title)=>`<div class="listbox"><h4>${title}</h4>${L[k].map((n,i)=>{const id=k+i,known=mine.has(id)||pub.has(id)||seen.has(id);const tag=mine.has(id)?'sua carta':pub.has(id)?'pública':seen.has(id)?'mostrada por '+name(seen.get(id)):'';return `<label class="${known?'kn':''} ${mine.has(id)?'mine':''}"><input type="checkbox" data-note="${id}" ${known||S.dtN[id]?'checked':''} ${known?'disabled':''}> ${esc(n)} ${tag?`<span class="muted small">(${tag})</span>`:''}</label>`;}).join('')}</div>`;
- const opt=(k,sel)=>L[k].map((n,i)=>`<option value="${i}" ${String(sel)===String(i)?'selected':''}>${esc(n)}</option>`).join('');S.draft.dt=S.draft.dt||{s:0,w:0,as:0,aw:0,ar:0,mv:0};const d=S.draft.dt;
- $('game').innerHTML=`${s.phase==='over'?`<div class="win">🔎 ${name(s.winner)} resolveu o caso<div style="margin-top:10px">${B('Novo caso','rematch',[],'btn big')}</div></div>`:''}
- <div class="felt"><div class="tablezone">${Array.from({length:s.n},(_,i)=>`<div class="zone" style="${s.turn===i?'border-color:#d4b06a':''}"><h4><span class="dot" style="background:${COLORS[i]}"></span> ${name(i)}</h4><div class="small">${esc(s.ROOMS[s.room[i]])}</div><div class="muted small">${s.counts[i]} cartas${s.eliminated[i]?' · eliminado':''}</div></div>`).join('')}</div>
- ${refuting?`<div class="card" style="text-align:center;margin-bottom:12px"><b>Mostrar a ${name(s.pending.by)}:</b><div class="row" style="justify-content:center;margin-top:8px">${s.pending.matches.map(c=>B(cn(c),'show',[c],'btn')).join('')}</div></div>`:''}
- ${s.pending&&!refuting?`<p class="muted" style="text-align:center">Sugestão: ${cn(s.pending.sus)}, ${cn(s.pending.weap)}, ${cn(s.pending.room)}</p>`:''}
- ${my?`<div class="card" style="margin-bottom:12px"><div class="row end">${s.moved||s.suggested?'':`<label class="field">Ir para<select id="dMv">${opt('R',d.mv)}</select></label><button type="button" class="btn ghost" id="dMvB">Mover</button>`}
- ${s.suggested?'':`<label class="field">Suspeito<select id="dS">${opt('S',d.s)}</select></label><label class="field">Arma<select id="dW">${opt('W',d.w)}</select></label><button type="button" class="btn" id="dSg">Sugerir em ${esc(s.ROOMS[s.room[me]])}</button>`}</div>
- <div class="row end" style="margin-top:10px"><label class="field">Acusar<select id="aS">${opt('S',d.as)}</select></label><label class="field">com<select id="aW">${opt('W',d.aw)}</select></label><label class="field">em<select id="aR">${opt('R',d.ar)}</select></label><button type="button" class="btn red" id="dAc">Acusação final</button>${B('Encerrar turno','end',[],'btn ghost')}</div><p class="muted small">Acusação errada elimina você (você continua refutando).</p></div>`:''}
- <div class="dt">${list('S','Suspeitos')}${list('W','Armas')}${list('R','Cômodos')}</div>
- <div class="grid2"><div class="log">${s.log.slice().reverse().map(l=>`<div>${esc(l).replace(/Jogador (\d+)/g,(_,n)=>name(Number(n)-1))}</div>`).join('')}</div><div class="log">${s.history.slice().reverse().map(h=>`<div>${name(h.by)}: ${cn(h.sus)}, ${cn(h.weap)}, ${cn(h.room)} → ${h.by2===null?'ninguém refutou':'refutado por '+name(h.by2)}</div>`).join('')||'<div>Sem sugestões ainda</div>'}</div></div></div>`;
- document.querySelectorAll('[data-note]').forEach(c=>c.onchange=()=>{S.dtN[c.dataset.note]=c.checked;});
- const bind=(id,k)=>{const e=$(id);if(e)e.onchange=()=>d[k]=e.value;};bind('dMv','mv');bind('dS','s');bind('dW','w');bind('aS','as');bind('aW','aw');bind('aR','ar');
- const mb=$('dMvB');if(mb)mb.onclick=()=>act('move',Number($('dMv').value));const sg=$('dSg');if(sg)sg.onclick=()=>act('suggest',Number($('dS').value),Number($('dW').value));
- const ac=$('dAc');if(ac)ac.onclick=()=>{if(confirm('Confirmar acusação final? Se errar, você será eliminado.'))act('accuse',Number($('aS').value),Number($('aW').value),Number($('aR').value));};},leave(){S.dtN={};}});
 /* ---------- DESENHE E ADIVINHE ---------- */
 const DW=900,DH=600;
 function dz(){return S.dz||(S.dz={epoch:-1,ops:[],pending:[],color:'#111111',width:6,draw:null});}

@@ -1,16 +1,10 @@
 'use strict';
-// MAISON · Jogos novos (Cozinha Caótica, Defesa da Torre, Escape Room, Telefone
-// Desenhado): WebSocket em /novos-ws, salas por código, solo com bots.
+// MAISON · Jogos novos (Telefone Desenhado): WebSocket em /novos-ws, salas por código, solo com bots.
 // Cada jogo é um módulo novos-<slug>.js com create/act/tick/bot/view/over;
 // este arquivo cuida de salas, lobby, bots, tick e broadcast autoritativo.
 const crypto=require('node:crypto');
 const GAMES={
- 'cozinha-caotica':require('./novos-cozinha'),
- 'defesa-da-torre':require('./novos-torre'),
- 'escape-room':require('./novos-escape'),
  'telefone-desenhado':require('./novos-telefone'),
- 'fuga-do-museu':require('./novos-museu'),
- 'construtor-de-pontes':require('./novos-pontes'),
 };
 const rooms=new Map();
 const BOTNAMES=['Bia','Caio','Duda','Edu','Fê','Gil','Hugo','Iara','Joca','Kika'];
