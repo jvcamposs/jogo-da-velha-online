@@ -51,10 +51,24 @@ function send(c,o){if(!c||!c.open)return;const b=Buffer.from(JSON.stringify(o));
  try{c.socket.write(Buffer.concat([h,b]));}catch(_){}}
 const bc=(r,m)=>r.players.forEach(p=>p.conn&&send(p.conn,m));
 const pub=p=>({id:p.id,name:p.name,color:p.color,bot:p.bot,spot:p.spot,side:p.side,shirt:p.shirt});
-const lobbyMsg=r=>({t:'lobby',code:r.code,host:r.host,bots:r.bots,players:r.players.map(p=>({...pub(p),ready:p.ready}))});
+const lobbyMsg=r=>({t:'lobby',code:r.code,host:r.host,bots:r.bots,mode:r.mode,players:r.players.map(p=>({...pub(p),ready:p.ready}))});
+const normMode=m=>m==='ffa'?'ffa':'teams';
+const isAlly=(r,a,b)=>r.mode==='teams'&&a.side===b.side;
 
 function newRoom(opts={}){const r={code:code(),phase:'lobby',host:null,players:[],updated:Date.now(),
+ mode:normMode(opts.mode),
  bots:clamp(Number(opts.bots)||0,0,7),endsAt:0,results:null,teamKills:[0,0]};rooms.set(r.code,r);return r;}
+function assignLook(r,p){ /* visual por modo: equipes BOPE/Nóias; FFA camisa de time variada */
+ if(r.mode==='ffa'){p.side=-1;
+  const used=new Set(r.players.filter(q=>q!==p).map(q=>q.shirt));
+  do{p.shirt=Math.floor(Math.random()*9);}while(used.has(p.shirt)&&used.size<9);}
+ else{p.side=pickSide(r,p.sidePref===0||p.sidePref===1?p.sidePref:null);
+  p.shirt=p.side===1?Math.floor(Math.random()*9):-1;}}
+function setMode(r,mode){r.mode=normMode(mode);
+ /* reatribui lados/camisas de quem já está no lobby, equilibrando equipes */
+ const humans=r.players.filter(p=>!p.bot);
+ humans.forEach(p=>{p.side=-2;}); /* não contar no equilíbrio enquanto reatribui */
+ humans.forEach(p=>assignLook(r,p));}
 const sideCount=(r,side)=>r.players.filter(p=>p.side===side).length;
 function pickSide(r,pref){ /* escolha do jogador, salvo desequilíbrio grande */
  if(pref===0||pref===1){
@@ -64,44 +78,47 @@ function pickSide(r,pref){ /* escolha do jogador, salvo desequilíbrio grande */
 function addPlayer(r,conn,name,color,sidePref){
  if(r.phase!=='lobby')throw Error('A partida já começou. Peça uma nova sala ao anfitrião.');
  if(r.players.filter(p=>!p.bot).length>=MAXP)throw Error('Sala cheia (8 atiradores).');
- const side=pickSide(r,sidePref===0||sidePref===1?sidePref:null);
- const p={id:crypto.randomBytes(4).toString('hex'),name:cleanName(name),bot:false,conn,side,
-  shirt:side===1?Math.floor(Math.random()*9):-1,
+ const p={id:crypto.randomBytes(4).toString('hex'),name:cleanName(name),bot:false,conn,
+  side:-2,shirt:-1,sidePref:sidePref===0||sidePref===1?sidePref:null,
   color:COLORS.includes(color)?color:COLORS[r.players.length%COLORS.length],ready:false,
   spot:0,u:0,v:1,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
   lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0};
- r.players.push(p);if(!r.host)r.host=p.id;
+ r.players.push(p);assignLook(r,p);if(!r.host)r.host=p.id;
  if(conn){conn.room=r;conn.player=p;send(conn,{t:'welcome',id:p.id,code:r.code});}
  return p;}
 function fillBots(r){const want=Math.min(MAXP,r.players.filter(p=>!p.bot).length+r.bots);let i=0;
- while(r.players.length<want){const side=pickSide(r,null); /* bots equilibram as equipes */
-  const usedShirts=new Set(r.players.filter(q=>q.side===1).map(q=>q.shirt));
-  let shirt=-1;if(side===1){do{shirt=Math.floor(Math.random()*9);}while(usedShirts.has(shirt)&&usedShirts.size<9);}
+ while(r.players.length<want){
   const p={id:'b'+i+'-'+crypto.randomBytes(2).toString('hex'),
-  name:BOTNAMES[i%BOTNAMES.length]+' (CPU)',bot:true,conn:null,side,shirt,
+  name:BOTNAMES[i%BOTNAMES.length]+' (CPU)',bot:true,conn:null,side:-2,shirt:-1,sidePref:null,
   color:COLORS[(i+3)%COLORS.length],ready:true,
   spot:0,u:0,v:1,crouch:false,yaw:0,pitch:0,hp:100,alive:true,ammo:MAG,kills:0,deaths:0,
   lastShot:0,reloadUntil:0,respawnAt:0,botNext:0,botAimAt:0,skill:.75+Math.random()*.45};
-  r.players.push(p);i++;}}
+  r.players.push(p);assignLook(r,p);i++;}} /* bots equilibram equipes / variam camisa no FFA */
 function spawn(r){fillBots(r);r.phase='playing';r.endsAt=Date.now()+MATCH_MS;r.results=null;
  r.teamKills=[0,0];
  const sideOrder=[0,1].map(side=>SIDE_SPOTS[side].slice().sort(()=>Math.random()-.5));
  const sideIdx=[0,0];
- r.players.forEach(p=>{p.spot=sideOrder[p.side][sideIdx[p.side]++%SIDE_SPOTS[p.side].length];p.u=(Math.random()*10-5);p.v=1+Math.random()*2;p.crouch=false;p.lastMoveAt=Date.now();
+ const ffaOrder=[0,1,2,3,4,5,6,7].sort(()=>Math.random()-.5);let ffaIdx=0;
+ r.players.forEach(p=>{p.spot=r.mode==='ffa'?ffaOrder[ffaIdx++%8]
+   :sideOrder[p.side][sideIdx[p.side]++%SIDE_SPOTS[p.side].length];p.u=(Math.random()*10-5);p.v=1+Math.random()*2;p.crouch=false;p.lastMoveAt=Date.now();
   const q=playerPos(p);p.yaw=Math.atan2(-q.x,-q.z);p.pitch=0;p.hp=100;p.alive=true;p.ammo=MAG;
   p.kills=0;p.deaths=0;p.lastShot=0;p.reloadUntil=0;p.respawnAt=0;
   p.botNext=Date.now()+2500+Math.random()*3000;p.botAimAt=0;});
- bc(r,{t:'start',endsAt:r.endsAt,killTarget:KILL_TARGET,teamKills:r.teamKills,players:r.players.map(pub)});}
-function pickSpot(r,p){ /* alterna spawn no lado da equipe: nunca a mesma laje, evita ocupada */
+ bc(r,{t:'start',mode:r.mode,endsAt:r.endsAt,killTarget:KILL_TARGET,teamKills:r.teamKills,players:r.players.map(pub)});}
+function pickSpot(r,p){ /* alterna spawn: lado da equipe ou qualquer laje no FFA; nunca a mesma, evita ocupada */
+ const pool=r.mode==='ffa'?[0,1,2,3,4,5,6,7]:SIDE_SPOTS[p.side];
  const occupied=new Set(r.players.filter(q=>q!==p&&q.alive).map(q=>q.spot));
- let cand=SIDE_SPOTS[p.side].filter(i=>i!==p.spot&&!occupied.has(i));
- if(!cand.length)cand=SIDE_SPOTS[p.side].filter(i=>i!==p.spot);
+ let cand=pool.filter(i=>i!==p.spot&&!occupied.has(i));
+ if(!cand.length)cand=pool.filter(i=>i!==p.spot);
  return cand[Math.floor(Math.random()*cand.length)];}
 function ranking(r){return[...r.players].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);}
 function finishRoom(r){r.phase='results';
- const winner=r.teamKills[0]===r.teamKills[1]?-1:(r.teamKills[0]>r.teamKills[1]?0:1);
+ const winner=r.mode==='ffa'?-2
+  :(r.teamKills[0]===r.teamKills[1]?-1:(r.teamKills[0]>r.teamKills[1]?0:1));
+ const top=ranking(r)[0];
  r.results=ranking(r).map((p,i)=>({...pub(p),place:i+1,kills:p.kills,deaths:p.deaths}));
- bc(r,{t:'results',rows:r.results,teamKills:r.teamKills,winner});}
+ bc(r,{t:'results',mode:r.mode,rows:r.results,teamKills:r.teamKills,winner,
+  winnerId:top?top.id:null,winnerName:top?top.name:null});}
 
 function shoot(r,p,yaw,pitch){
  const now=Date.now();
@@ -112,7 +129,7 @@ function shoot(r,p,yaw,pitch){
  const o=eyePos(p);
  const d={x:-Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
  let best=null;
- for(const q of r.players){if(q===p||!q.alive||q.side===p.side)continue; /* sem fogo amigo */
+ for(const q of r.players){if(q===p||!q.alive||isAlly(r,p,q))continue; /* equipes: sem fogo amigo; FFA: todos alvos */
   for(const s of spheres(q)){const t=raySphere(o,d,s);
    if(t!==null&&(!best||t<best.t))best={t,q,head:s.head};}}
  const dist=best?best.t:260;
@@ -120,11 +137,11 @@ function shoot(r,p,yaw,pitch){
  let kill=false;
  if(best){const dmg=best.head?100:70;best.q.hp-=dmg;
   if(best.q.hp<=0){kill=true;best.q.alive=false;best.q.hp=0;best.q.deaths++;p.kills++;
-   r.teamKills[p.side]++;best.q.respawnAt=now+RESPAWN_MS;}}
+   if(r.mode==='teams')r.teamKills[p.side]++;best.q.respawnAt=now+RESPAWN_MS;}}
  bc(r,{t:'shot',from:[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)],to,
   shooter:p.id,target:best?best.q.id:null,head:!!(best&&best.head),kill,
   ammo:p.ammo});
- if(r.teamKills[p.side]>=KILL_TARGET)finishRoom(r);}
+ if(r.mode==='teams'?r.teamKills[p.side]>=KILL_TARGET:p.kills>=KILL_TARGET)finishRoom(r);}
 function reload(p){const now=Date.now();
  if(!p.alive||p.ammo>=MAG||now<p.reloadUntil)return;
  p.reloadUntil=now+RELOAD_MS;if(p.conn)send(p.conn,{t:'reloading',ms:RELOAD_MS});}
@@ -136,7 +153,7 @@ function botThink(r,p,now){
   if(Math.random()<.4)p.crouch=!p.crouch;}
  if(p.tu!==undefined){const du=p.tu-p.u,dv=p.tv-p.v,d=Math.hypot(du,dv);
   if(d>.15){const sp=Math.min(d,2.6*.1);p.u+=du/d*sp;p.v+=dv/d*sp;collide(p);}}
- const targets=r.players.filter(q=>q!==p&&q.alive&&q.side!==p.side);if(!targets.length)return;
+ const targets=r.players.filter(q=>q!==p&&q.alive&&!isAlly(r,p,q));if(!targets.length)return;
  const q=targets[Math.floor(Math.random()*targets.length)];
  const o=eyePos(p),s=spheres(q)[Math.random()<.35?0:1];
  const dx=s.c.x-o.x,dy=s.c.y-o.y,dz=s.c.z-o.z,dist=Math.hypot(dx,dy,dz);
@@ -163,7 +180,7 @@ function step(r){
    const q=playerPos(p);p.yaw=Math.atan2(-q.x,-q.z);p.pitch=0;
    if(p.conn)send(p.conn,{t:'respawn',ammo:MAG,spot:p.spot});}
   if(p.bot)botThink(r,p,now);}
- bc(r,{t:'state',timeLeft:Math.max(0,Math.round((r.endsAt-now)/1000)),teamKills:r.teamKills,
+ bc(r,{t:'state',mode:r.mode,timeLeft:Math.max(0,Math.round((r.endsAt-now)/1000)),teamKills:r.teamKills,
   players:r.players.map(p=>[p.id,+p.u.toFixed(2),+p.v.toFixed(2),p.crouch?1:0,p.alive?1:0,p.hp,
    p.kills,p.deaths,+p.yaw.toFixed(3),+p.pitch.toFixed(3),p.spot])});
  if(now>=r.endsAt)finishRoom(r);}
@@ -177,6 +194,7 @@ function handle(conn,m){
   else{const r=conn.room,p=conn.player;if(!r||!p)return;
    if(m.t==='ready'){p.ready=!!m.ready;bc(r,lobbyMsg(r));}
    else if(m.t==='bots'&&p.id===r.host&&r.phase==='lobby'){r.bots=clamp(Number(m.bots)||0,0,7);bc(r,lobbyMsg(r));}
+   else if(m.t==='mode'&&p.id===r.host&&r.phase==='lobby'){setMode(r,m.mode);bc(r,lobbyMsg(r));}
    else if(m.t==='start'&&p.id===r.host&&r.phase!=='playing'){
     if(r.players.filter(q=>!q.bot).length+r.bots<2)throw Error('Adicione bots ou convide alguém.');
     spawn(r);}
@@ -237,4 +255,4 @@ function attach(srv){
    if(Date.now()-r.updated>3600e3&&r.phase!=='playing')rooms.delete(c);}},100);
   timer.unref();}
  return srv;}
-module.exports={attach,rooms,SPOTS,_:{newRoom,addPlayer,spawn,shoot,step,spotPos,playerPos,eyePos,pickSpot}};
+module.exports={attach,rooms,SPOTS,_:{newRoom,addPlayer,spawn,shoot,step,spotPos,playerPos,eyePos,pickSpot,setMode}};

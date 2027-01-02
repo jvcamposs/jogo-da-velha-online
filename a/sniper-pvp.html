@@ -122,6 +122,9 @@ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 344px)}
 .sides button small{display:block;height:34px;border-radius:7px;margin-bottom:7px;border:1px solid #0008}
 .sides button span{display:block;font-size:11px;font-weight:700;opacity:.85}
 .sides button.sel{border-color:var(--gold);box-shadow:0 0 0 2px #0009}
+.modes button{font-size:15px;padding:12px 6px}
+.modes button small{height:10px}
+#lobbyMode{text-align:center;font-weight:900;letter-spacing:.06em;color:var(--gold);margin:0 0 8px}
 #board .tscore{font-size:16px;font-weight:900;text-align:center;border-bottom:1px solid #ffffff33;
  padding-bottom:4px;margin-bottom:4px;letter-spacing:.04em}
 #board .bope{color:#bcd8f0}#board .noia{color:#ffd76b}
@@ -200,13 +203,17 @@ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 344px)}
 <div class="screen" id="menu">
  <div class="card">
   <h1>SNIPER <span>ELITE</span></h1>
-  <p class="sub"><b>BOPE x Nóias</b> nos telhados da favela. Luneta, respiração,
+  <p class="sub" id="menuSub"><b>BOPE x Nóias</b> nos telhados da favela. Luneta, respiração,
    cobertura e headshot. Vence a equipe que fizer <b>10 eliminações</b> em 3 minutos.</p>
   <label>SEU NOME</label><input id="name" maxlength="16" placeholder="Atirador">
-  <label>SUA EQUIPE</label><div class="sides" id="sides">
+  <label>MODO DE JOGO</label><div class="sides modes" id="modes">
+   <button id="modeTeams"><small style="background:linear-gradient(90deg,#161616 50%,#c8102e 50%)"></small>NÓIAS x BOPE<span>equipes · sem fogo amigo</span></button>
+   <button id="modeFfa"><small style="background:linear-gradient(90deg,#e8b13c,#3c8ee8,#e84c3c,#3ce88a)"></small>TODOS CONTRA TODOS<span>cada um por si</span></button>
+  </div>
+  <div id="sidePick"><label>SUA EQUIPE</label><div class="sides" id="sides">
    <button id="sideBope"><small style="background:linear-gradient(180deg,#26262a,#0c0c0e)"></small>BOPE<span>farda preta tática</span></button>
    <button id="sideNoia"><small style="background:repeating-linear-gradient(180deg,#c8102e 0 6px,#161616 6px 12px)"></small>NÓIAS<span>camisa de time</span></button>
-  </div>
+  </div></div>
   <div class="row">
    <div><label>BOTS (SOLO/SALA)</label>
     <select id="botsSel"><option>3</option><option selected>5</option><option>7</option></select></div>
@@ -234,8 +241,13 @@ body.touch #ammo{bottom:calc(env(safe-area-inset-bottom,0px) + 344px)}
   <h1 style="font-size:26px">SALA <span id="lobbyTitle"></span></h1>
   <p class="sub">Compartilhe o código com os outros atiradores (2 a 8):</p>
   <div id="codeBig">-----</div>
+  <div id="lobbyMode">NÓIAS x BOPE</div>
   <div id="lobbyPlayers"></div>
   <div id="hostCtl">
+   <label>MODO DA SALA</label><div class="sides modes">
+    <button id="lobbyModeTeams">NÓIAS x BOPE<span>equipes</span></button>
+    <button id="lobbyModeFfa">TODOS CONTRA TODOS<span>cada um por si</span></button>
+   </div>
    <label>BOTS PARA COMPLETAR</label>
    <select id="botsLobby"><option>0</option><option>1</option><option>2</option><option>3</option><option selected>5</option><option>7</option></select>
    <button class="btn" id="btnStart">▶ Começar a partida</button>
@@ -291,12 +303,23 @@ const TEAMS=[
 const SIDE_NAMES=['BOPE','Nóias'];
 const SIDE_COLORS=['#bcd8f0','#ffd76b'];
 let mySide=+(localStorage.getItem('sniperSide')||0)?1:0;
+let myMode=localStorage.getItem('sniperMode')==='ffa'?'ffa':'teams';
 const myColor='#e8b13c';
+const MODE_NAMES={teams:'NÓIAS x BOPE',ffa:'TODOS CONTRA TODOS'};
 function paintSides(){$('sideBope').classList.toggle('sel',mySide===0);
  $('sideNoia').classList.toggle('sel',mySide===1);}
 $('sideBope').onclick=()=>{mySide=0;localStorage.setItem('sniperSide','0');paintSides();};
 $('sideNoia').onclick=()=>{mySide=1;localStorage.setItem('sniperSide','1');paintSides();};
-paintSides();
+function paintMode(){
+ $('modeTeams').classList.toggle('sel',myMode==='teams');
+ $('modeFfa').classList.toggle('sel',myMode==='ffa');
+ $('sidePick').classList.toggle('hidden',myMode==='ffa');
+ $('menuSub').innerHTML=myMode==='ffa'
+  ?'<b>Todos contra todos</b> nos telhados da favela. Sem aliados: vence quem fizer <b>10 eliminações</b> em 3 minutos.'
+  :'<b>BOPE x Nóias</b> nos telhados da favela. Luneta, respiração, cobertura e headshot. Vence a equipe que fizer <b>10 eliminações</b> em 3 minutos.';}
+$('modeTeams').onclick=()=>{myMode='teams';localStorage.setItem('sniperMode','teams');paintMode();};
+$('modeFfa').onclick=()=>{myMode='ffa';localStorage.setItem('sniperMode','ffa');paintMode();};
+paintSides();paintMode();
 /* sensibilidade salva (mouse/toque/luneta), aplicada em tempo real */
 const SENS=Object.assign({mouse:1,touch:1,scope:1},
  JSON.parse(localStorage.getItem('sniperSens')||'{}'));
@@ -1128,14 +1151,31 @@ function makeSniper(colorHex,idx,shirtIdx,side){
  mergeByMaterial(torso,null);      /* tronco/cabeça/braços/rifle */
  mergeByMaterial(body,torso);      /* pernas/quadril */
  return g;}
-function nameSprite(name,color){
- const c=document.createElement('canvas');c.width=256;c.height=56;
- const g=c.getContext('2d');g.font='800 30px system-ui';g.textAlign='center';
- g.shadowColor='#000';g.shadowBlur=6;g.fillStyle=color;
- g.fillText(name.slice(0,16),128,38);
+/* nick por relação: aliado verde com escudo + [ALIADO] bem destacado,
+   inimigo vermelho discreto, FFA neutro. depthTest ligado: não atravessa parede. */
+function nameSprite(name,kind){
+ const ally=kind==='ally',enemy=kind==='enemy';
+ const c=document.createElement('canvas');c.width=512;c.height=128;
+ const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
+ const label=(ally?'🛡 [ALIADO] ':'')+name.slice(0,16);
+ g.font=(ally?'900 44px':'800 40px')+' system-ui';
+ const tw=Math.min(492,g.measureText(label).width+44);
+ if(ally){ /* cápsula verde sólida + triângulo apontando p/ o aliado */
+  g.fillStyle='rgba(8,60,28,.92)';
+  if(g.roundRect){g.beginPath();g.roundRect(256-tw/2,14,tw,64,32);g.fill();}else g.fillRect(256-tw/2,14,tw,64);
+  g.lineWidth=5;g.strokeStyle='#2ee66b';g.stroke();
+  g.fillStyle='#2ee66b';g.beginPath();
+  g.moveTo(236,86);g.lineTo(276,86);g.lineTo(256,116);g.closePath();g.fill();
+  g.fillStyle='#c9ffd9';}
+ else{g.shadowColor='#000';g.shadowBlur=7;
+  g.fillStyle=enemy?'#ff5a4a':'#f2ead8';}
+ g.fillText(label,256,ally?47:56,492);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
- const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));
- sp.scale.set(4.4,.96,1);return sp;}
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:true}));
+ if(ally)sp.scale.set(4.7,1.18,1);
+ else if(enemy)sp.scale.set(3.7,.93,1);
+ else sp.scale.set(4.2,1.05,1);
+ return sp;}
 
 /* viewmodel (rifle em primeira pessoa) */
 const viewmodel=makeRifle(myColor);
@@ -1593,7 +1633,7 @@ $('btnRadio').onclick=()=>{audio();RADIO_ON=!RADIO_ON;
 
 /* ================= ESTADO / REDE ================= */
 const G={ws:null,myId:null,code:null,host:null,playing:false,players:new Map(),
- teamKills:[0,0],settingsOpen:false,boardKey:'',
+ teamKills:[0,0],mode:'teams',settingsOpen:false,boardKey:'',
  yaw:0,pitch:0,u:0,v:1,joy:{x:0,y:0},crouch:false,scoped:false,breath:1,holdingBreath:false,
  ammo:5,reloading:false,alive:true,hp:100,recoil:0,keys:{},
  lastMoveSent:0,lastShotAt:0,solo:false};
@@ -1607,10 +1647,10 @@ function connect(cb){
  G.ws.onclose=()=>{if(G.playing)showCenter('Conexão caiu','Recarregue a página para voltar');};}
 function myName(){return($('name').value||'').trim()||'Atirador';}
 function startSolo(){audio();G.solo=true;connect(()=>{
- wsSend({t:'create',name:myName(),color:myColor,side:mySide,bots:+$('botsSel').value});
+ wsSend({t:'create',name:myName(),color:myColor,side:mySide,mode:myMode,bots:+$('botsSel').value});
  G.pendingStart=true;});}
 function createRoom(){audio();G.solo=false;connect(()=>{
- wsSend({t:'create',name:myName(),color:myColor,side:mySide,bots:+$('botsSel').value});});}
+ wsSend({t:'create',name:myName(),color:myColor,side:mySide,mode:myMode,bots:+$('botsSel').value});});}
 function joinRoom(){audio();const c=$('joinCode').value.trim().toUpperCase();
  if(c.length<5){$('err').textContent='Digite o código de 5 letras da sala.';return;}
  G.solo=false;connect(()=>wsSend({t:'join',code:c,name:myName(),color:myColor,side:mySide}));}
@@ -1619,20 +1659,30 @@ $('btnCreate').onclick=createRoom;
 $('btnJoin').onclick=joinRoom;
 $('btnStart').onclick=()=>{audio();wsSend({t:'start'});};
 $('botsLobby').onchange=e=>wsSend({t:'bots',bots:+e.target.value});
+$('lobbyModeTeams').onclick=()=>wsSend({t:'mode',mode:'teams'});
+$('lobbyModeFfa').onclick=()=>wsSend({t:'mode',mode:'ffa'});
 $('btnLeave').onclick=()=>location.reload();
 $('btnMenu').onclick=()=>location.reload();
 $('btnRematch').onclick=()=>{if(G.host===G.myId)wsSend({t:'start'});
  else showCenter('Aguardando o anfitrião','Ele reinicia a partida');};
 
+function tagKind(e){const me=G.players.get(G.myId);
+ if(G.mode!=='teams'||!me||e.id===G.myId)return'neutral';
+ return e.side===me.side?'ally':'enemy';}
+function refreshTags(){for(const e of G.players.values()){
+  const kind=tagKind(e);
+  if(e.tagKind===kind&&e.tagName===e.name)continue;
+  if(e.tag){e.mesh.remove(e.tag);
+   e.tag.material.map.dispose();e.tag.material.dispose();}
+  e.tag=nameSprite(e.name,kind);e.tag.position.y=2.55;e.mesh.add(e.tag);
+  e.tagKind=kind;e.tagName=e.name;}}
 function ensurePlayer(p,idx){
  let e=G.players.get(p.id);
  if(e&&(e.side!==p.side||e.shirt!==p.shirt)){scene.remove(e.mesh);G.players.delete(p.id);e=null;}
  if(!e){
   const mesh=makeSniper(p.color,idx,p.shirt,p.side);
-  const tag=nameSprite(p.name,SIDE_COLORS[p.side]||p.color);
-  tag.position.y=2.35;mesh.add(tag);
   scene.add(mesh);
-  e={...p,mesh,u:0,v:1,crouch:false,alive:true,hp:100,kills:0,deaths:0,
+  e={...p,mesh,tag:null,tagKind:null,tagName:null,u:0,v:1,crouch:false,alive:true,hp:100,kills:0,deaths:0,
      yaw:0,pitch:0,tU:0,tV:1,tCrouch:false,tYaw:0};
   G.players.set(p.id,e);}
  Object.assign(e,{name:p.name,color:p.color,bot:p.bot,spot:p.spot,side:p.side,shirt:p.shirt});
@@ -1650,23 +1700,30 @@ function placeMesh(e,dt){
 function onMsg(m){
  if(m.t==='welcome'){G.myId=m.id;G.code=m.code;}
  else if(m.t==='error'){$('err').textContent=m.error;}
- else if(m.t==='lobby'){G.code=m.code;G.host=m.host;
-  m.players.forEach((p,i)=>ensurePlayer(p,i));
+ else if(m.t==='lobby'){G.code=m.code;G.host=m.host;G.mode=m.mode||'teams';
+  m.players.forEach((p,i)=>ensurePlayer(p,i));refreshTags();
   if(G.pendingStart){G.pendingStart=false;wsSend({t:'start'});return;}
   $('menu').classList.add('hidden');$('results').classList.add('hidden');
   $('lobby').classList.remove('hidden');
   $('codeBig').textContent=m.code;
+  $('lobbyMode').textContent='MODO: '+MODE_NAMES[G.mode];
+  $('lobbyModeTeams').classList.toggle('sel',G.mode==='teams');
+  $('lobbyModeFfa').classList.toggle('sel',G.mode==='ffa');
   $('lobbyPlayers').innerHTML=m.players.map(p=>
-   `<div><span style="color:${SIDE_COLORS[p.side]}">● ${SIDE_NAMES[p.side]}</span><span>${p.name}${p.id===m.host?' 👑':''}</span><span>${p.bot?'CPU':''}</span></div>`).join('');
+   G.mode==='ffa'
+   ?`<div><span style="color:${p.color}">● ${TEAMS[(p.shirt||0)%TEAMS.length].name}</span><span>${p.name}${p.id===m.host?' 👑':''}</span><span>${p.bot?'CPU':''}</span></div>`
+   :`<div><span style="color:${SIDE_COLORS[p.side]}">● ${SIDE_NAMES[p.side]}</span><span>${p.name}${p.id===m.host?' 👑':''}</span><span>${p.bot?'CPU':''}</span></div>`).join('');
   const isHost=m.host===G.myId;
   $('hostCtl').classList.toggle('hidden',!isHost);
   $('waitHost').classList.toggle('hidden',isHost);
   if(isHost)$('botsLobby').value=String(m.bots);}
  else if(m.t==='start'){G.playing=true;G.alive=true;G.hp=100;G.ammo=5;
+  G.mode=m.mode||G.mode;
   G.teamKills=m.teamKills||[0,0];G.boardKey='';
   G.u=0;G.v=1;G.crouch=false;G.scoped=false;G.breath=1;
   m.players.forEach((p,i)=>{const e=ensurePlayer(p,i);
    e.alive=true;e.hp=100;e.kills=0;e.deaths=0;e.u=0;e.v=1;e.tU=0;e.tV=1;});
+  refreshTags();
   const me=G.players.get(G.myId);
   if(me){const s=spotPos(me.spot);
    G.yaw=Math.atan2(s.x,s.z); /* olhando para o centro da praça */
@@ -1677,8 +1734,11 @@ function onMsg(m){
   $('topbar').classList.remove('hidden');$('bottomleft').classList.remove('hidden');
   $('ammo').classList.remove('hidden');$('cross').style.display='block';
   $('feed').innerHTML='';updateAmmo();updateHp();
-  showCenter('🎯 BOPE x NÓIAS — VALENDO!','Equipe com 10 eliminações ou 3 minutos',1800);}
+  showCenter(G.mode==='ffa'?'🎯 TODOS CONTRA TODOS — VALENDO!':'🎯 BOPE x NÓIAS — VALENDO!',
+   G.mode==='ffa'?'Sem aliados · 10 eliminações ou 3 minutos'
+    :'Aliado = nick verde 🛡 · equipe com 10 eliminações ou 3 minutos',2200);}
  else if(m.t==='state'){
+  if(m.mode&&m.mode!==G.mode){G.mode=m.mode;G.boardKey='';refreshTags();}
   if(m.teamKills)G.teamKills=m.teamKills;
   const tl=m.timeLeft;
   if(tl!==G._tl){G._tl=tl;
@@ -1718,7 +1778,9 @@ function onMsg(m){
     setTimeout(()=>h.style.display='none',m.kill?420:220);
     if(m.kill)showCenter(m.head?'💀 HEADSHOT!':'☠️ Eliminação!',null,1100);}}
   if(m.kill){const sh=G.players.get(m.shooter),tg=G.players.get(m.target);
-   if(sh&&tg)addFeed(`<span style="color:${SIDE_COLORS[sh.side]}">[${SIDE_NAMES[sh.side]}] ${sh.name}</span> 🎯 ${m.head?'💀 ':''}<span style="color:${SIDE_COLORS[tg.side]}">[${SIDE_NAMES[tg.side]}] ${tg.name}</span>`);}
+   if(sh&&tg)addFeed(G.mode==='ffa'
+    ?`<span style="color:${sh.color}">${sh.name}</span> 🎯 ${m.head?'💀 ':''}<span style="color:${tg.color}">${tg.name}</span>`
+    :`<span style="color:${SIDE_COLORS[sh.side]}">[${SIDE_NAMES[sh.side]}] ${sh.name}</span> 🎯 ${m.head?'💀 ':''}<span style="color:${SIDE_COLORS[tg.side]}">[${SIDE_NAMES[tg.side]}] ${tg.name}</span>`);}
   if(m.target===G.myId&&!m.kill){flashDamage();sHurt();}}
  else if(m.t==='empty'){sEmpty();showCenter('Sem munição!','R para recarregar',900);doReload();}
  else if(m.t==='reloading'){G.reloading=true;sReload();updateAmmo();}
@@ -1730,25 +1792,35 @@ function onMsg(m){
  else if(m.t==='results'){G.playing=false;document.body.classList.remove('playing');
   setScope(false);$('cross').style.display='none';
   if(document.pointerLockElement)document.exitPointerLock();
-  G.teamKills=m.teamKills||G.teamKills;
+  G.teamKills=m.teamKills||G.teamKills;G.mode=m.mode||G.mode;
   const me=G.players.get(G.myId);
-  $('resSub').textContent=(m.winner<0?'Empate! '
+  $('resSub').textContent=G.mode==='ffa'
+   ?(m.winnerId===G.myId?'Você venceu! 🎉 ':(m.winnerName||'Alguém')+' venceu! ')
+    +'Todos contra todos'
+   :(m.winner<0?'Empate! '
    :(me&&me.side===m.winner?'Sua equipe venceu! 🎉 ':SIDE_NAMES[m.winner]+' venceu! '))
    +`BOPE ${G.teamKills[0]} x ${G.teamKills[1]} Nóias`;
   $('podium').innerHTML=m.rows.map(r=>
-   `<div class="${r.place===1?'p1':''}"><span>${['🥇','🥈','🥉'][r.place-1]||r.place+'º'} <span style="color:${SIDE_COLORS[r.side]}">[${SIDE_NAMES[r.side]}]</span> ${r.name}</span><span>${r.kills} ☠️ · ${r.deaths} mortes</span></div>`).join('');
+   `<div class="${r.place===1?'p1':''}"><span>${['🥇','🥈','🥉'][r.place-1]||r.place+'º'} ${G.mode==='ffa'?'':`<span style="color:${SIDE_COLORS[r.side]}">[${SIDE_NAMES[r.side]}]</span> `}${r.name}</span><span>${r.kills} ☠️ · ${r.deaths} mortes</span></div>`).join('');
   $('results').classList.remove('hidden');}}
 function addFeed(html){const d=document.createElement('div');d.innerHTML=html;
  $('feed').prepend(d);while($('feed').children.length>5)$('feed').lastChild.remove();
  setTimeout(()=>{d.style.opacity=.45;},4000);}
 function renderBoard(){
- const rows=[...G.players.values()].sort((a,b)=>a.side-b.side||b.kills-a.kills||a.deaths-b.deaths);
- const key=G.teamKills.join('-')+'|'+rows.map(e=>e.id+e.kills+(e.alive?1:0)).join(',');
+ const ffa=G.mode==='ffa';
+ const rows=[...G.players.values()].sort(ffa
+  ?(a,b)=>b.kills-a.kills||a.deaths-b.deaths
+  :(a,b)=>a.side-b.side||b.kills-a.kills||a.deaths-b.deaths);
+ const key=G.mode+'|'+G.teamKills.join('-')+'|'+rows.map(e=>e.id+e.kills+(e.alive?1:0)).join(',');
  if(key===G.boardKey)return;G.boardKey=key; /* sem rebuild a 10Hz à toa */
+ const me=G.players.get(G.myId);
  $('board').innerHTML=
-  `<div class="tscore"><span class="bope">BOPE ${G.teamKills[0]}</span> x <span class="noia">${G.teamKills[1]} NÓIAS</span></div>`
-  +rows.slice(0,8).map(e=>
-  `<div class="${e.id===G.myId?'me':''}"><span style="color:${SIDE_COLORS[e.side]}">●</span> ${e.name} <b>${e.kills}</b>${e.alive?'':' 💀'}</div>`).join('');}
+  (ffa?`<div class="tscore">TODOS CONTRA TODOS</div>`
+      :`<div class="tscore"><span class="bope">BOPE ${G.teamKills[0]}</span> x <span class="noia">${G.teamKills[1]} NÓIAS</span></div>`)
+  +rows.slice(0,8).map(e=>{
+   const ally=!ffa&&me&&e.id!==G.myId&&e.side===me.side;
+   const dot=ffa?e.color:(ally?'#2ee66b':SIDE_COLORS[e.side]);
+   return `<div class="${e.id===G.myId?'me':''}"><span style="color:${dot}">●</span> ${ally?'🛡 ':''}${e.name} <b>${e.kills}</b>${e.alive?'':' 💀'}</div>`;}).join('');}
 function updateHp(){$('hpfill').style.width=clamp(G.hp,0,100)+'%';
  $('hpfill').style.background=G.hp>45?'linear-gradient(90deg,#3ce88a,#b7e83c)'
   :'linear-gradient(90deg,#e84c3c,#e8a13c)';}
@@ -1964,6 +2036,7 @@ requestAnimationFrame(frame);
 /* atalhos de playtest: ?solo=1&bots=5&scope=1&aim=1 */
 const qs=new URLSearchParams(location.search);
 if(qs.get('name'))$('name').value=qs.get('name');
+if(qs.get('mode')){myMode=qs.get('mode')==='ffa'?'ffa':'teams';paintMode();}
 if(qs.get('solo')){if(qs.get('bots'))$('botsSel').value=qs.get('bots');
  setTimeout(startSolo,350);}
 window.__sniper={G,setScope,fire,camera,scene,renderer,openSettings,closeSettings,SENS,
@@ -1971,7 +2044,7 @@ window.__sniper={G,setScope,fire,camera,scene,renderer,openSettings,closeSetting
   triangles:renderer.info.render.triangles,pixelRatio}),radio:()=>({on:RADIO_ON,track:RADIO_TRACKS[radioTrack].name,tracks:RADIO_TRACKS.map(x=>x.name),step:radioStep,gain:RADIO_GAIN?+RADIO_GAIN.gain.value.toFixed(3):0}),
  aimAtBot(){const me=G.players.get(G.myId);if(!me)return false;
   const s=spotPos(me.spot),ew=worldOf(me.spot,G.u,G.v),eye={x:ew.x,y:s.h+1.66,z:ew.z};
-  for(const e of G.players.values()){if(e.id===G.myId||!e.alive||e.side===me.side)continue;
+  for(const e of G.players.values()){if(e.id===G.myId||!e.alive||(G.mode==='teams'&&e.side===me.side))continue;
    const q=spotPos(e.spot),qw=worldOf(e.spot,e.tU,e.tV),tx=qw.x,tz=qw.z,ty=q.h+1.5;
    G.yaw=Math.atan2(-(tx-eye.x),-(tz-eye.z));
    const d=Math.hypot(tx-eye.x,tz-eye.z);
@@ -1979,20 +2052,22 @@ window.__sniper={G,setScope,fire,camera,scene,renderer,openSettings,closeSetting
   return false;}};
 if(qs.get('scope')&&!qs.get('demo'))setTimeout(()=>{window.__sniper.aimAtBot();setScope(true);},2600);
 if(qs.get('demo')){ /* só para screenshot/playtest visual sem servidor */
- G.myId='me';G.playing=true;G.alive=true;
+ G.myId='me';G.playing=true;G.alive=true;G.mode=qs.get('mode')==='ffa'?'ffa':'teams';
  document.body.classList.add('playing');
  $('menu').classList.add('hidden');
  $('topbar').classList.remove('hidden');$('bottomleft').classList.remove('hidden');
  $('ammo').classList.remove('hidden');$('cross').style.display='block';
  const names=['Joao','Falcão','Lince','Corvo','Raposa','Lobo'];
- const demoSides=[mySide,1-mySide,mySide,1-mySide,mySide,1-mySide];
+ const demoSides=G.mode==='ffa'?[-1,-1,-1,-1,-1,-1]
+  :[mySide,1-mySide,mySide,1-mySide,mySide,1-mySide];
  G.teamKills=[3,2];
  names.forEach((n,i)=>{const e=ensurePlayer({id:i?'b'+i:'me',name:n,
    color:TEAMS[i%TEAMS.length].color,bot:i>0,spot:(i*1)%8,
-   side:demoSides[i],shirt:demoSides[i]===1?(i*2)%TEAMS.length:-1},i);
+   side:demoSides[i],shirt:demoSides[i]===0?-1:(i*2)%TEAMS.length},i);
   e.spot=[2,6,5,7,4,0][i];e.tU=[0,1.5,-2,3,-1,2][i];e.u=e.tU;e.tV=[1,3,5,2,4,0][i];e.v=e.tV;
   e.kills=[2,3,1,2,0,1][i];e.alive=true;
   const q=spotPos(e.spot);e.tYaw=Math.atan2(q.x,q.z);e.yaw=e.tYaw;});
+ refreshTags();
  const me=G.players.get('me'),ms=spotPos(me.spot);
  G.yaw=Math.atan2(ms.x,ms.z);G.pitch=-.03;updateAmmo();updateHp();renderBoard();
  $('timeLeft').textContent='2:41';
